@@ -32,7 +32,7 @@ Features :
 
 Copyright :
 -----------------------
-SugarDS is Copyright (c) 2025 Dave Bernazzani (wavemotion-dave)
+SugarDS is Copyright (c) 2025-2026 Dave Bernazzani (wavemotion-dave)
 
 Bits of pieces of this emulator have been glued and attached from 
 a large number of sources - along with a healthy amount of code by 
@@ -273,6 +273,9 @@ Known Issues :
 
 Version History :
 -----------------------
+Version 1.6 - 22-Oct-2026 by wavemotion-dave
+* Hotfix for DS-Lite/Phat save of configuration and save states. Compression algorithm could run out of memory!
+
 Version 1.5a - 10-Dec-2025 by wavemotion-dave
 * Hotfix for DS-Lite/Phat build so it doesn't crash on loading a new game!
 

@@ -154,8 +154,8 @@ void amstradSaveState()
     // still quite fast for such small memory buffers and often shrinks
     // 128K of memory down to less than 32K (or 64K at worst).
     // -------------------------------------------------------------------
-    int max_len = lzav_compress_bound_hi( 0x20000 );
-    int comp_len = lzav_compress_hi( RAM_Memory, CompressBuffer, 0x20000, max_len );
+    int max_len = lzav_compress_bound( 0x20000 );
+    int comp_len = lzav_compress_default( RAM_Memory, CompressBuffer, 0x20000, max_len );
 
     if (retVal) retVal = fwrite(&comp_len,          sizeof(comp_len), 1, handle);
     if (retVal) retVal = fwrite(&CompressBuffer,    comp_len,         1, handle);
@@ -200,8 +200,8 @@ void amstradSaveState()
                 }
             }
 
-            int max_len = lzav_compress_bound_hi( 0x10000 );
-            int comp_len = lzav_compress_hi( upper_ram_block, CompressBuffer, 0x10000, max_len );
+            int max_len = lzav_compress_bound( 0x10000 );
+            int comp_len = lzav_compress_default( upper_ram_block, CompressBuffer, 0x10000, max_len );
 
             if (retVal) retVal = fwrite(&comp_len,          sizeof(comp_len), 1, handle);
             if (retVal) retVal = fwrite(&CompressBuffer,    comp_len,         1, handle);
