@@ -33,7 +33,7 @@ CFLAGS	:= -Wall -Wno-strict-aliasing -Wno-misleading-indentation -O3 -march=armv
 CFLAGS	+=	$(INCLUDE) -DARM9
 CXXFLAGS	:=	$(CFLAGS) -fno-rtti -fno-exceptions
 
-ASFLAGS	:=	$(ARCH) -march=armv5te -mtune=arm946e-s -DAY_UPSHIFT=1 -DNDS
+ASFLAGS	:=	$(ARCH) -march=armv5te -mtune=arm946e-s -DAY_UPSHIFT=2 -DNDS
 
 LDFLAGS	=	-specs=ds_arm9.specs $(ARCH) -Wl,-Map,$(notdir $*.map)
 

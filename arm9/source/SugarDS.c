@@ -264,10 +264,10 @@ void SoundUnPause(void)
 mm_ds_system sys   __attribute__((section(".dtcm")));
 mm_stream myStream __attribute__((section(".dtcm")));
 
-#define WAVE_DIRECT_BUF_SIZE 4095
+#define WAVE_DIRECT_BUF_SIZE 2047
 u16 mixer_read      __attribute__((section(".dtcm"))) = 0;
 u16 mixer_write     __attribute__((section(".dtcm"))) = 0;
-s16 mixer[WAVE_DIRECT_BUF_SIZE+1];
+s16 mixer[WAVE_DIRECT_BUF_SIZE+1] __attribute__((section(".dtcm"))) = {0};
 
 
 // The games normally run at the proper 100% speed, but user can override from 80% to 130%
@@ -289,7 +289,6 @@ ITCM_CODE mm_word OurSoundMixer(mm_word len, mm_addr dest, mm_stream_formats for
         for (int i=0; i<len; i++)
         {
            *p++ = last_sample;      // To prevent pops and clicks... just keep outputting the last sample
-           *p++ = last_sample;      // To prevent pops and clicks... just keep outputting the last sample
         }
     }
     else
@@ -297,7 +296,7 @@ ITCM_CODE mm_word OurSoundMixer(mm_word len, mm_addr dest, mm_stream_formats for
         if (myConfig.waveDirect)
         {
             s16 *p = (s16*)dest;
-            for (int i=0; i<len*2; i++)
+            for (int i=0; i<len; i++)
             {
                 if (mixer_read == mixer_write) {processDirectAudio();}
                 else
@@ -307,12 +306,12 @@ ITCM_CODE mm_word OurSoundMixer(mm_word len, mm_addr dest, mm_stream_formats for
                     mixer_read = (mixer_read + 1) & WAVE_DIRECT_BUF_SIZE;
                 }
             }
-            if (breather) {breather -= (len*2); if (breather < 0) breather = 0;}
+            if (breather) {breather -= len; if (breather < 0) breather = 0;}
         }
         else
         {
-            ay38910Mixer(2*len, dest, &myAY);
-            last_sample = ((s16*)dest)[len*2 - 1];
+            ay38910Mixer(len, dest, &myAY);
+            last_sample = ((s16*)dest)[len - 1];
         }
     }
 
@@ -326,9 +325,9 @@ ITCM_CODE mm_word OurSoundMixer(mm_word len, mm_addr dest, mm_stream_formats for
 s16 mixbufAY[4]  __attribute__((section(".dtcm")));
 ITCM_CODE void processDirectAudio(void)
 {
-    ay38910Mixer(4, mixbufAY, &myAY);
+    ay38910Mixer(2, mixbufAY, &myAY);
 
-    for (u8 i=0; i<4; i++)
+    for (u8 i=0; i<2; i++)
     {
         if (breather) {return;}
         mixer[mixer_write] = mixbufAY[i];
@@ -356,7 +355,7 @@ void newStreamSampleRate(void)
         myStream.sampling_rate  = new_sample_rate;        // sample_rate for the CPC to match the AY/Beeper drivers
         myStream.buffer_length  = buffer_size;            // buffer length = (512+16)
         myStream.callback       = OurSoundMixer;          // set callback function
-        myStream.format         = MM_STREAM_16BIT_STEREO; // format = stereo 16-bit
+        myStream.format         = MM_STREAM_16BIT_MONO;   // format = mono 16-bit
         myStream.timer          = MM_TIMER0;              // use hardware timer 0
         myStream.manual         = false;                  // use automatic filling
         mmStreamOpen(&myStream);
@@ -385,7 +384,7 @@ void setupStream(void)
   myStream.sampling_rate  = sample_rate;            // sample_rate for the CPC to match the AY/Beeper drivers
   myStream.buffer_length  = buffer_size;            // buffer length = (512+16)
   myStream.callback       = OurSoundMixer;          // set callback function
-  myStream.format         = MM_STREAM_16BIT_STEREO; // format = stereo 16-bit
+  myStream.format         = MM_STREAM_16BIT_MONO;   // format = mono 16-bit
   myStream.timer          = MM_TIMER0;              // use hardware timer 0
   myStream.manual         = false;                  // use automatic filling
   mmStreamOpen(&myStream);
