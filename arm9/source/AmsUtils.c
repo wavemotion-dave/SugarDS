@@ -132,7 +132,7 @@ const char szKeyName[MAX_KEY_OPTIONS][17] = {
   "KEYBOARD RETURN",
   "KEYBOARD PERIOD",
   "KEYBOARD COMMA",
-  "KEYBOARD COLON",
+  "KEYBOARD COLON", // 50
   "KEYBOARD SEMI",
   "KEYBOARD ATSIGN",
   "KEYBOARD SLASH",
@@ -142,7 +142,7 @@ const char szKeyName[MAX_KEY_OPTIONS][17] = {
   "KEYBOARD ]",
   "KEYBOARD -",
   "KEYBOARD ^",
-  "KEYBOARD RES1",
+  "KEYBOARD RES1", // 60
   "KEYBOARD RES2",
   "KEYBOARD F0",
   "KEYBOARD F1",
@@ -152,7 +152,7 @@ const char szKeyName[MAX_KEY_OPTIONS][17] = {
   "KEYBOARD F5",
   "KEYBOARD F6",
   "KEYBOARD F7",
-  "KEYBOARD F8",
+  "KEYBOARD F8", // 70
   "KEYBOARD F9",
   "KEYBOARD F-DOT",
   "KEYBOARD F-ENTER",
@@ -164,7 +164,7 @@ const char szKeyName[MAX_KEY_OPTIONS][17] = {
   "CURSOR COPY",
 
   "PAN UP 16",
-  "PAN UP 24",
+  "PAN UP 24", // 80
   "PAN UP 32",
   "PAN UP 48",
   "PAN UP 64",
@@ -842,9 +842,8 @@ void MapPlayer1(void)
     myConfig.keymap[2]   = 2;    // NDS D-Pad mapped to Joystick LEFT
     myConfig.keymap[3]   = 3;    // NDS D-Pad mapped to Joystick RIGHT
     myConfig.keymap[4]   = 4;    // NDS A Button mapped to Joystick Fire
-
     myConfig.keymap[5]   = 0;    // NDS B Button mapped to Joystick UP (jump)
-    myConfig.keymap[6]   = 46;   // NDS X Button mapped to SPACE
+    myConfig.keymap[6]   = 86;   // NDS X Button mapped to PAN DOWN    
     myConfig.keymap[7]   = 5;    // NDS Y Button mapped to Joystick Fire 2
     myConfig.keymap[8]   = 47;   // NDS START mapped to RETURN
     myConfig.keymap[9]   = 46;   // NDS SELECT mapped to SPACE
@@ -871,8 +870,8 @@ void MapCursors(void)
     myConfig.keymap[2]   = 76;   // Cursor LEFT
     myConfig.keymap[3]   = 77;   // Cursor RIGHT
     myConfig.keymap[4]   = 46;   // Space
-    myConfig.keymap[5]   = 46;   // Space
-    myConfig.keymap[6]   = 47;   // RETURN
+    myConfig.keymap[5]   = 47;   // Return
+    myConfig.keymap[6]   = 86;   // PAN DN
     myConfig.keymap[7]   = 73;   // F-ENTER
     myConfig.keymap[8]   = 42;   // NDS START mapped to '0'
     myConfig.keymap[9]   = 33;   // NDS SELECT mapped to '1'
@@ -978,11 +977,15 @@ void FindConfig(char *filename)
     strcpy(szName, filename);
     for (int j=0; j<strlen(szName); j++) szName[j] = toupper(szName[j]);
 
-    if (strstr(szName, "PINBALL")       != 0)   myConfig.crtcDriver = CRTC_DRV_STANDARD;    // Pinball Dreams doesn't handle the advanced driver well
-    if (strstr(szName, "PD.")           != 0)   myConfig.crtcDriver = CRTC_DRV_STANDARD;    // Pinball Dreams doesn't handle the advanced driver well
     if (strstr(szName, "FOREVER")       != 0)   myConfig.crtcDriver = CRTC_DRV_STANDARD;    // Batman Forever Demo doesn't handle the advanced driver well
+
+    if (strstr(szName, "PINBALL")       != 0)   myConfig.crtcDriver = CRTC_DRV_ADVANCED;    // Pinball Dreams needs the Advanced Driver
+    if (strstr(szName, "PD.")           != 0)   myConfig.crtcDriver = CRTC_DRV_ADVANCED;    // Pinball Dreams needs the Advanced Driver
     if (strstr(szName, "CAULDRON")      != 0)   myConfig.crtcDriver = CRTC_DRV_ADVANCED;    // Super Cauldron needs the Advanced Driver
     if (strstr(szName, "PREHISTORIK")   != 0)   myConfig.crtcDriver = CRTC_DRV_ADVANCED;    // Prehistorik II needs the Advanced Driver
+    if (strstr(szName, "DRUID")         != 0)   myConfig.crtcDriver = CRTC_DRV_ADVANCED;    // Druid II - Enlightenment needs the Advanced Driver
+    if (strstr(szName, "ENLIGHT")       != 0)   myConfig.crtcDriver = CRTC_DRV_ADVANCED;    // Druid II - Enlightenment needs the Advanced Driver    
+    if (strstr(szName, "THIS WORLD")    != 0)   myConfig.crtcDriver = CRTC_DRV_ADVANCED;    // Out of this World needs the Advanced Driver
     if (strstr(szName, "CHIPS")         != 0)   myConfig.crtcDriver = CRTC_DRV_ADVANCED;    // Chips Challenge works slightly better with the Advanced Driver
     if (strstr(szName, "ORION")         != 0)   myConfig.crtcDriver = CRTC_DRV_ADVANCED;    // Orion Prime is slightly better with the Advanced Driver
 
@@ -1630,7 +1633,7 @@ void sugarDSChangeOptions(void)
 //*****************************************************************************
 // Displays a message on the screen
 //*****************************************************************************
-ITCM_CODE void DSPrint(int iX,int iY,int iScr,char *szMessage)
+void DSPrint(int iX,int iY,int iScr,char *szMessage)
 {
   u16 *pusScreen,*pusMap;
   u16 usCharac;

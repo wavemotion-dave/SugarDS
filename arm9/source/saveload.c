@@ -25,7 +25,7 @@
 #include "fdc.h"
 #include "lzav.h"
 
-#define SUGAR_SAVE_VER   0x0005     // Change this if the basic format of the .SAV file changes. Invalidates older .sav files.
+#define SUGAR_SAVE_VER   0x0006     // Change this if the basic format of the .SAV file changes. Invalidates older .sav files.
 
 /*********************************************************************************
  * Save the current state - save everything we need to a single .sav file.
@@ -107,6 +107,21 @@ void amstradSaveState()
     if (retVal) retVal = fwrite(&display_disable_in,sizeof(display_disable_in), 1, handle);
     if (retVal) retVal = fwrite(&scanline_count,    sizeof(scanline_count),     1, handle);
     if (retVal) retVal = fwrite(&b32K_Mode,         sizeof(b32K_Mode),          1, handle);
+    
+    if (retVal) retVal = fwrite(&r0_trick_hold,     sizeof(r0_trick_hold),      1, handle);
+    if (retVal) retVal = fwrite(&ma_row,            sizeof(ma_row),             1, handle);
+    if (retVal) retVal = fwrite(&prev_r1_step,      sizeof(prev_r1_step),       1, handle);
+    if (retVal) retVal = fwrite(&lines_since_flyback,sizeof(lines_since_flyback), 1, handle);
+    if (retVal) retVal = fwrite(&crtc_frames,       sizeof(crtc_frames),        1, handle);
+    if (retVal) retVal = fwrite(&rupture_hold,      sizeof(rupture_hold),       1, handle);
+    if (retVal) retVal = fwrite(&flip_pending,      sizeof(flip_pending),       1, handle);
+    if (retVal) retVal = fwrite(&displayed_lines,   sizeof(displayed_lines),    1, handle);
+    if (retVal) retVal = fwrite(&adjust_just_started,sizeof(adjust_just_started),1, handle);
+    if (retVal) retVal = fwrite(&screen_start,      sizeof(screen_start),       1, handle);
+    if (retVal) retVal = fwrite(&early_top,         sizeof(early_top),          1, handle);
+    if (retVal) retVal = fwrite(&early_hold,        sizeof(early_hold),         1, handle);
+    if (retVal) retVal = fwrite(&tall_screen,       sizeof(tall_screen),        1, handle);
+    if (retVal) retVal = fwrite(&overscan_hold,     sizeof(overscan_hold),      1, handle);
 
     if (retVal) retVal = fwrite(&MMR,               sizeof(MMR),                1, handle);
     if (retVal) retVal = fwrite(&RMR,               sizeof(RMR),                1, handle);
@@ -301,6 +316,21 @@ void amstradLoadState()
             if (retVal) retVal = fread(&display_disable_in,sizeof(display_disable_in), 1, handle);
             if (retVal) retVal = fread(&scanline_count,    sizeof(scanline_count),     1, handle);
             if (retVal) retVal = fread(&b32K_Mode,         sizeof(b32K_Mode),          1, handle);
+            
+            if (retVal) retVal = fread(&r0_trick_hold,     sizeof(r0_trick_hold),      1, handle);
+            if (retVal) retVal = fread(&ma_row,            sizeof(ma_row),             1, handle);
+            if (retVal) retVal = fread(&prev_r1_step,      sizeof(prev_r1_step),       1, handle);
+            if (retVal) retVal = fread(&lines_since_flyback,sizeof(lines_since_flyback), 1, handle);
+            if (retVal) retVal = fread(&crtc_frames,       sizeof(crtc_frames),        1, handle);
+            if (retVal) retVal = fread(&rupture_hold,      sizeof(rupture_hold),       1, handle);
+            if (retVal) retVal = fread(&flip_pending,      sizeof(flip_pending),       1, handle);
+            if (retVal) retVal = fread(&displayed_lines,   sizeof(displayed_lines),    1, handle);
+            if (retVal) retVal = fread(&adjust_just_started,sizeof(adjust_just_started),1, handle);
+            if (retVal) retVal = fread(&screen_start,      sizeof(screen_start),       1, handle);
+            if (retVal) retVal = fread(&early_top,         sizeof(early_top),          1, handle);
+            if (retVal) retVal = fread(&early_hold,        sizeof(early_hold),         1, handle);
+            if (retVal) retVal = fread(&tall_screen,       sizeof(tall_screen),        1, handle);
+            if (retVal) retVal = fread(&overscan_hold,     sizeof(overscan_hold),      1, handle);
 
             if (retVal) retVal = fread(&MMR,               sizeof(MMR),                1, handle);
             if (retVal) retVal = fread(&RMR,               sizeof(RMR),                1, handle);
@@ -402,6 +432,10 @@ void amstradLoadState()
 
             // And put the memory pointers back in place...
             ConfigureMemory();
+            
+            // The screen page is a pointer so it isn't saved - rebuild it from R12
+            cpc_ScreenPage = RAM_Memory + (((CRTC[12] & 0x30) >> 4) * 0x4000);            
+            
             compute_pre_inked(0);
             compute_pre_inked(1);
             compute_pre_inked(2);

@@ -259,20 +259,22 @@ else place in the same directory as the emulator itself. Most users will never u
 
 Known Issues :
 -----------------------
-* Pinball Dreams has graphical glitches on the opening lead-in screens... gameplay is better.
-* R-Type Reloaded 128K does not load correctly except for the 3-disk version which does work (despite some loading screen issues - when the screen shows horizontal lines, insert disk 2).
 * Megablasters has issues with the emulated CRTC type detection and won't start except for one version which I've added a patch for: The 2020 ENGLISH Re-Release version (4 disks).
-* Enlightenment (aka Druid 2) has major graphical glitching. Cause is likely inaccurate CRTC emulation.
-* Imperial Mahjongg does not run. Cause is likely inaccurate CRTC emulation.
+* Turrican 128K Enhanced requires the 2 disk version to run. For some reason the 1 disk Parados version does not load correctly.
+* Imperial Mahjongg runs but is all kinds of not correct as it's using some strange (interlaced?) graphics.
 * Sugar City has graphical glitches top/sides. You can position and stretch the screen to largely push these off the LCD so they aren't as distracting. Cause is likely inaccurate CRTC emulation.
-* Out of This World has graphical glitches and frame sync issues. Likely inaccurate CRTC emulation.
-* Chips Challenge has graphical glitches. Likely inaccurate CRTC emulation.
-* Turrican 128K works fine with the two disk version but the single disk 'PARADOS' version won't load.
 * SymbOS will run but you should prefer to use the 512K .CPR which contains the full Operating System and doesn't have quirky load issues due to FDC emulation inaccuracies.
-* The Abbey of Crime will not load the disk properly. Cause unknown.
 
 Version History :
 -----------------------
+Version 1.7 - 14-Dec-2026 by wavemotion-dave
+* AY sound driver silence is now 0 to avoid pops/clicks.
+* Z80 improvements to fix INDR and to add undocumented flags.
+* Improvements to the ADVANCED CRTC driver. Pinball Dreams, Out of this World and Druid II - Enlightenment now display properly.
+* Turrican 128K Enhanced (2 disk version) now loads and displays properly (with just a bit of graphical glitching during load). 
+* Fix for multi-secor read/write on the FDC driver. Fixes Crime of the Abbey, R-Type 128K, Chips Challenge and a few other games so they load correctly.
+* KEY_X is now defaulted to pan down.
+
 Version 1.6 - 22-Oct-2026 by wavemotion-dave
 * Hotfix for DS-Lite/Phat save of configuration and save states. Compression algorithm could run out of memory!
 

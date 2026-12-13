@@ -450,6 +450,7 @@ static int ReadData( int val )
     case 9 :
         if ( ! ( fdc.ST0 & ST0_IC1 ) )
         {
+            u8 data = fdc.ImgDsk[ fdc.PosData[fdc.Side] + fdc.rd_cntdata++ ];
             if ( --fdc.rd_SectorSize )
             {
                 fdc.state--;
@@ -457,11 +458,17 @@ static int ReadData( int val )
             else
             {
                 if ( fdc.R++ < fdc.EOT )
+                {
+                  // Multi-sector read: find the next sector now. Leaving this to the next
+                  // two reads handed the CPU two extra zero bytes between sectors.
                   fdc.state = 7;
+                  ReadData(0);      // Seek the next sector
+                  ReadData(0);      // Back into the data phase
+                }
                 else
                   fdc.Status &= ~STATUS_EXM;
             }
-            return( fdc.ImgDsk[ fdc.PosData[fdc.Side] + fdc.rd_cntdata++ ] );
+            return( data );
         }
         fdc.Status &= ~STATUS_EXM;
         return( 0 );
@@ -565,7 +572,12 @@ static int WriteData( int val )
             else
             {
                 if ( fdc.R++ < fdc.EOT )
+                {
+                  // As for reads: otherwise the next two data bytes are swallowed
                   fdc.state = 7;
+                  WriteData(0);     // Seek the next sector
+                  WriteData(0);     // Back into the data phase
+                }
                 else
                   fdc.Status &= ~STATUS_EXM;
             }

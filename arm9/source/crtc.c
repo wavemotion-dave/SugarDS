@@ -66,6 +66,29 @@ u8 vSyncSeen             __attribute__((section(".dtcm"))) = 0;    // Set to '1'
 u8 display_disable_in    __attribute__((section(".dtcm"))) = 0;    // Number of scanlines before we disable the output
 u8 b32K_Mode             __attribute__((section(".dtcm"))) = 0;    // Set to '1' if we are in 32K CRTC mode (wrap into next block of RAM)
 
+// --- Rupture support (split screens) ---
+u8  r0_trick_hold        __attribute__((section(".dtcm"))) = 0;    // Non-zero: the game is splitting scanlines with R0
+u32 ma_row               __attribute__((section(".dtcm"))) = 0;    // ADVANCED: start address of current char row (the CRTC's VMA')
+u32 prev_r1_step         __attribute__((section(".dtcm"))) = 0;    // ADVANCED: R1*2 as used on the previous scanline
+u16 lines_since_flyback  __attribute__((section(".dtcm"))) = 0;    // Scanlines since the 'monitor' last accepted a VSYNC
+u8  crtc_frames          __attribute__((section(".dtcm"))) = 0;    // CRTC frames started since then (more than 1 = rupture)
+u8  rupture_hold         __attribute__((section(".dtcm"))) = 0;    // Non-zero: position the picture from VSYNC
+u8  flip_pending         __attribute__((section(".dtcm"))) = 0;    // This VSYNC should end the DS frame
+
+#define MIN_LINES_PER_TV_FRAME  250   // A monitor will not fly back again sooner than this
+#define VSYNC_TO_TOP_LINES      72    // Standard screen: VSYNC on line 240 of 312
+#define VSYNC_TO_TOP_OVERSCAN   35    // Tall (overscan) pictures start just after the monitor's blanking
+#define FULL_HEIGHT_LINES       192   // A CRTC screen this tall is the main picture
+#define OVERSCAN_LINES          216   // One CRTC screen displaying more lines than this means overscan
+
+u16 displayed_lines      __attribute__((section(".dtcm"))) = 0;    // Displayed scanlines in the current CRTC screen
+u8  adjust_just_started  __attribute__((section(".dtcm"))) = 0;    // R4 may still be changed for this row end
+u16 screen_start         __attribute__((section(".dtcm"))) = 0;    // Line (after VSYNC) on which this CRTC screen began
+u8  early_top            __attribute__((section(".dtcm"))) = 0;    // Start line of a full-height screen that begins above line 72
+u8  early_hold           __attribute__((section(".dtcm"))) = 0;    // The top position to use for it
+u8  tall_screen          __attribute__((section(".dtcm"))) = 0;    // A tall CRTC screen was seen this TV frame
+u8  overscan_hold        __attribute__((section(".dtcm"))) = 0;    // Non-zero: recently showing a tall picture
+
 u8  mode1_offset         __attribute__((section(".dtcm"))) = 0;    // For the Mode 1 PAN/SCAN handling - offset position (horizontal)
 u16 mode1_scale          __attribute__((section(".dtcm"))) = 0;    // For the Mode 1 PAN/SCAN handling - scale (horizontal)
 u8  mode2_offset         __attribute__((section(".dtcm"))) = 0;    // For the Mode 2 PAN/SCAN handling - offset position (horizontal)
@@ -95,6 +118,19 @@ void crtc_reset(void)
     vsync_off_count = 0;
     escapeClause = 350;
     vSyncSeen = 0;
+
+    ma_row = 0;
+    prev_r1_step = 80;
+    lines_since_flyback = MIN_LINES_PER_TV_FRAME;
+    crtc_frames = 0;
+    rupture_hold = 0;
+    flip_pending = 0;
+    displayed_lines = 0;
+    overscan_hold = 0;
+    tall_screen = 0;
+    adjust_just_started = early_top = early_hold = 0;
+    screen_start = 0;
+    r0_trick_hold = 0;
 
     CRTC[0]  = 63;
     CRTC[1]  = 40;
@@ -134,10 +170,48 @@ void crtc_reset(void)
 //  When interrupts are enabled (using the EI instruction), bit5 of R52 is cleared and the interrupt takes place.
 //  This happens only after the instruction that follows EI as this Z80 instruction has a 1-instruction delay.
 // ---------------------------------------------------------------------------------------------------------------
-void crtc_r52_int(void)
+ITCM_CODE void crtc_r52_int(void)
 {
     CPU.IRequest = INT_RST38;
     IntZ80(&CPU, CPU.IRequest);
+}
+
+// ------------------------------------------------------------------------------------
+// The CRTC raised VSYNC. The PPI bit and the Gate Array interrupt always happen, but
+// the 'monitor' only flies back if a sensible time has passed since the last one.
+// ------------------------------------------------------------------------------------
+static __attribute__((noinline)) void crtc_start_vsync(void)
+{
+    portB |= 0x01;        // Set VSYNC
+    vsync_plus_two = 2;   // Interrupt in 2 raster lines
+    vsync_off_count = 16; // And turn off in 16 scanlines
+    vSyncSeen = 1;        // We've seen a vSync
+
+    if (myConfig.crtcDriver != CRTC_DRV_ADVANCED)
+    {
+        flip_pending = 1;     // STANDARD: every VSYNC ends the DS frame
+        rupture_hold = 0;
+    }
+    else if (lines_since_flyback >= MIN_LINES_PER_TV_FRAME)
+    {
+        if (crtc_frames > 1) rupture_hold = 50;   // Split screen detected
+        else if (rupture_hold) rupture_hold--;
+
+        // Like a monitor, the position is a fixed distance from VSYNC. It never follows the split screens.
+        if (tall_screen) overscan_hold = 2;       // Short hold, so a change of screen settles at once
+        else if (overscan_hold) overscan_hold--;
+        tall_screen = 0;
+        early_hold = early_top;
+        early_top = 0;
+
+        int top = overscan_hold ? VSYNC_TO_TOP_OVERSCAN : (early_hold ? early_hold : VSYNC_TO_TOP_LINES);
+        if (rupture_hold) current_ds_line = -(top + (int)myConfig.screenTop);
+
+        crtc_frames = 0;
+        lines_since_flyback = 0;
+        flip_pending = 1;
+        if (r0_trick_hold) r0_trick_hold--;
+    }
 }
 
 // ------------------------------------------------------------------------------------
@@ -150,17 +224,16 @@ void crtc_r52_int(void)
 // 1     0      8000 - BFFF         1    0       16KB
 // 1     1      C000 - FFFF         1    1       32KB
 // ------------------------------------------------------------------------------------
-void crtc_new_frame_coming_up(void)
+ITCM_CODE void crtc_new_frame_coming_up(void)
 {
     DISPEN = 1;     // Next 'frame' (or at least chunk of new screen) coming up... Display On
 
     raster_counter = 0; // For the 'Standard Driver'
 
-    if (myConfig.crtcDriver == CRTC_DRV_ADVANCED)
-    {
-        VCC = 0;        // And we're at the top of the raster memory
-        VLC = 0;        // And start a new line count
-    }
+    if (crtc_frames < 255) crtc_frames++;
+    displayed_lines = 0;
+    screen_start = lines_since_flyback;
+
 
     // --------------------------------------------------------------------
     // With every new 'frame' we recompute the screen page and base offset
@@ -172,6 +245,55 @@ void crtc_new_frame_coming_up(void)
     // A rare game or the occasional demo will make use of 32K mode
     // -------------------------------------------------------------
     b32K_Mode = ((CRTC[12] & 0xC) == 0xC) ? 1:0;
+
+    if (myConfig.crtcDriver == CRTC_DRV_ADVANCED)
+    {
+        VCC = 0;        // And we're at the top of the raster memory
+        VLC = 0;        // And start a new line count
+        ma_row = r12_screen_offset;
+
+        // Row 0 also has to be compared against R6 and R7 (R7=0 is common in ruptures)
+        if (CRTC[6] == 0) DISPEN = 0;
+        if (CRTC[7] == 0) crtc_start_vsync();
+    }
+}
+
+// ------------------------------------------------------------------------------------
+// ADVANCED driver: one character row has finished. Move C4 on and do the compares.
+// ------------------------------------------------------------------------------------
+static ITCM_CODE __attribute__((noinline)) void crtc_next_char_row(void)
+{
+    if (CRTC[1] <= CRTC[0]) ma_row += prev_r1_step; // Next character row in memory
+
+    if (!VTAC) // If we are in the 'extra counting' of an adjustment, we no longer increment VCC
+    {
+        VCC = (VCC+1) & 0x7F;   // We have finished one vertical character
+        if (VCC == (CRTC[4]+1)) // Full "frame" rendered?
+        {
+            // -----------------------------------------------------------------
+            // Vertical Total Adjustment - these are extra scanlines before we
+            // start a new "frame". Add 1 as we will process further below.
+            // -----------------------------------------------------------------
+            VTAC = (CRTC[5] & 0x1F) + 1;
+            adjust_just_started = (VTAC > 1);
+
+            if (vSyncSeen)
+            {
+                vSyncSeen = 0;                         // Setup for next VSYNC
+                if (!rupture_hold) current_ds_line = -myConfig.screenTop; // Top of LCD screen
+            }
+        }
+
+        if (VCC == CRTC[6]) // End of visible display?
+        {
+            DISPEN = 0; // Turn off display (render border)
+        }
+
+        if (VCC == CRTC[7]) // Vertical Sync reached?
+        {
+            crtc_start_vsync();
+        }
+    }
 }
 
 // ----------------------------------------------------------------------------
@@ -195,7 +317,9 @@ ITCM_CODE u8 crtc_render_screen_line(void)
     u8 vSyncDS = 0;             // To inform caller if we are at DS VSync
     u32 *vidBufDS;              // This is where we draw to on the DS LCD
 
+    adjust_just_started = 0;
     raster_counter++;
+    if (lines_since_flyback < 0xFFFF) lines_since_flyback++;
 
     // -------------------------------------------------
     // See if the inks have changed since the last call.
@@ -229,7 +353,11 @@ ITCM_CODE u8 crtc_render_screen_line(void)
             // --------------------------------------------------------------------
             if (R52 >= R52_INT_ON_VSYNC[myConfig.r52IntVsync]) crtc_r52_int();
             R52 = 0;                // Always reset the R52 counter on VSync+2
-            vSyncDS = 1;            // Inform caller of frame end - our DS 'vSync' if you will...
+            if (flip_pending)
+            {
+                flip_pending = 0;
+                vSyncDS = 1;        // Inform caller of frame end - our DS 'vSync' if you will...
+            }
             escapeClause = 350;     // Reset CRTC watchdog
         }
     }
@@ -261,37 +389,7 @@ ITCM_CODE u8 crtc_render_screen_line(void)
 
         if (myConfig.crtcDriver == CRTC_DRV_ADVANCED) // 'ADVANCED' Driver
         {
-            if (!VTAC) // If we are in the 'extra counting' of an adjustment, we no longer increment VCC
-            {
-                VCC = (VCC+1) & 0x7F;   // We have finished one vertical character
-                if (VCC == (CRTC[4]+1)) // Full "frame" rendered?
-                {
-                    // -----------------------------------------------------------------
-                    // Vertical Total Adjustment - these are extra scanlines before we
-                    // start a new "frame". Add 1 as we will process further below.
-                    // -----------------------------------------------------------------
-                    VTAC = (CRTC[5] & 0x1F) + 1;
-
-                    if (vSyncSeen)
-                    {
-                        vSyncSeen = 0;                         // Setup for next VSYNC
-                        current_ds_line = -myConfig.screenTop; // Top of LCD screen
-                    }
-                }
-
-                if (VCC == CRTC[6]) // End of visible display?
-                {
-                    DISPEN = 0; // Turn off display (render border)
-                }
-
-                if (VCC == CRTC[7]) // Vertical Sync reached?
-                {
-                    portB |= 0x01;        // Set VSYNC
-                    vsync_plus_two = 2;   // Interrupt in 2 raster lines
-                    vsync_off_count = 16; // And turn off in 16 scanlines
-                    vSyncSeen = 1;        // We've seen a vSync
-                }
-            }
+            crtc_next_char_row();
         }
         else // 'STANDARD' Driver
         {
@@ -310,7 +408,7 @@ ITCM_CODE u8 crtc_render_screen_line(void)
                 if (vSyncSeen)
                 {
                     vSyncSeen = 0;                         // Setup for next VSYNC
-                    current_ds_line = -myConfig.screenTop; // Top of LCD screen
+                    if (!rupture_hold) current_ds_line = -myConfig.screenTop; // Top of LCD screen
                     VTAC = (CRTC[5] & 0x1F) + 1;           // Vertical total adjust
                 }
             }
@@ -329,10 +427,7 @@ ITCM_CODE u8 crtc_render_screen_line(void)
 
             if (VCC == CRTC[7]) // Vertical Sync reached?
             {
-                portB |= 0x01;        // Set VSYNC
-                vsync_plus_two = 2;   // Interrupt in 2 raster lines
-                vsync_off_count = 16; // And turn off in 16 scanlines
-                vSyncSeen = 1;        // We've seen a vSync
+                crtc_start_vsync();
             }
         }
     }
@@ -355,6 +450,7 @@ ITCM_CODE u8 crtc_render_screen_line(void)
     {
         escapeClause = 350;     // Reset the watchdog
         VCC = 0;                // Start again... something went wrong
+        ma_row = r12_screen_offset;
         vSyncDS = 1;            // Inform caller of frame end - our DS 'vSync' if you will...
     }
 
@@ -385,6 +481,10 @@ ITCM_CODE u8 crtc_render_screen_line(void)
     // ------------------------------------------------------------------------
     if (CRTC[3] & 1) vidBufDS++;
 
+    // Let the compiler optimize better...
+    u32 border_color_local = border_color;
+    u8  b32K_Mode_local = b32K_Mode;
+
     // ------------------------------------------------------------------------
     // If the display is enabled... render screen. This handles translating the
     // video memory in main RAM_Memory[] to the DS/DSi LCD video buffer...
@@ -400,22 +500,23 @@ ITCM_CODE u8 crtc_render_screen_line(void)
             // ------------------------------------------------------------------------------------------------
             u8 *pixelPtr2K;
             u32 offset;
+            
             if (myConfig.crtcDriver == CRTC_DRV_ADVANCED)
             {
                 pixelPtr2K = (cpc_ScreenPage + ((VLC&7) * 2048));
-                offset = (VCC * (CRTC[1]<<1));    // Base offset is based on current scanline
+                offset = ma_row;                  // Already includes R12/R13
             }
             else
             {
                 pixelPtr2K = (cpc_ScreenPage + (((raster_counter) % (CRTC[9]+1)) * 2048));
                 offset = (((raster_counter)/(CRTC[9]+1)) * (CRTC[1]<<1));
+                offset += r12_screen_offset;      // As defined in R12/R13 - offset is in WORDs (2 bytes)
             }
-            offset += r12_screen_offset;          // As defined in R12/R13 - offset is in WORDs (2 bytes)
 
             // ------------------------------------------------------------------------------
             // For the rare 32K video buffer' we handle a 'wrap' into the next memory block
             // ------------------------------------------------------------------------------
-            if (((offset&0xFFF) >= 0x800) && b32K_Mode)
+            if (((offset&0xFFF) >= 0x800) && b32K_Mode_local)
             {
                 offset += 0x4000; // We address into the next bank of memory
             }
@@ -428,26 +529,34 @@ ITCM_CODE u8 crtc_render_screen_line(void)
             if ((RMR & 0x03) == 0x00) // Mode 0  (160x256)
             {
                 last_frame_crtc1 = CRTC[1];
-                for (int x=0; x<CRTC[1]; x++)
+                if (b32K_Mode_local)
                 {
-                    *vidBufDS++ = pre_inked_mode0[pixelPtr2K[offset++]];    // Fast draw pixel with pre-rendered lookup
-                    *vidBufDS++ = pre_inked_mode0[pixelPtr2K[offset++]];    // Fast draw pixel with pre-rendered lookup
-                    // -------------------------------------------------------------
-                    // For the rare 32K video buffer - used by a few amazing games
-                    // -------------------------------------------------------------
-                    if (b32K_Mode)
+                    for (int x=0; x<CRTC[1]; x++)
                     {
+                        *vidBufDS++ = pre_inked_mode0[pixelPtr2K[offset++]];    // Fast draw pixel with pre-rendered lookup
+                        *vidBufDS++ = pre_inked_mode0[pixelPtr2K[offset++]];    // Fast draw pixel with pre-rendered lookup
+                        // -------------------------------------------------------------
+                        // For the rare 32K video buffer - used by a few amazing games
+                        // -------------------------------------------------------------
                         if ((offset&0xFFF) >= 0x800) offset += 0x4000; // We address into the next bank of memory
+                        offset &= 0x47FF;  // Wrap is always at the 2K boundary
                     }
-
-                    offset &= 0x47FF;  // Wrap is always at the 2K boundary
+                }
+                else
+                {
+                    for (int x=0; x<CRTC[1]; x++)
+                    {
+                        *vidBufDS++ = pre_inked_mode0[pixelPtr2K[offset++]];    // Fast draw pixel with pre-rendered lookup
+                        *vidBufDS++ = pre_inked_mode0[pixelPtr2K[offset++]];    // Fast draw pixel with pre-rendered lookup
+                        offset &= 0x47FF;  // Wrap is always at the 2K boundary
+                    }
                 }
 
                 // Draw border out to at least 320 pixels + 64 for overscan
                 for (u16 i=CRTC[1]; i<48;i++)
                 {
-                    *vidBufDS++ = border_color;
-                    *vidBufDS++ = border_color;
+                    *vidBufDS++ = border_color_local;
+                    *vidBufDS++ = border_color_local;
                 }
             }
             else if ((RMR & 0x03) == 0x01) // Mode 1 (320x256)
@@ -461,7 +570,7 @@ ITCM_CODE u8 crtc_render_screen_line(void)
                         // -------------------------------------------------------------
                         // For the rare 32K video buffer - used by a few amazing games
                         // -------------------------------------------------------------
-                        if (b32K_Mode)
+                        if (b32K_Mode_local)
                         {
                             if ((offset&0xFFF) >= 0x800) offset += 0x4000; // We address into the next bank of memory
                         }
@@ -470,25 +579,34 @@ ITCM_CODE u8 crtc_render_screen_line(void)
                 }
 
                 last_frame_crtc1 = CRTC[1];
-                for (int x=0; x<(CRTC[1]); x++)
+                if (b32K_Mode_local)
                 {
-                    *vidBufDS++ = pre_inked_mode1[pixelPtr2K[offset++]];  // Fast draw pixel with pre-rendered lookup
-                    *vidBufDS++ = pre_inked_mode1[pixelPtr2K[offset++]];  // Fast draw pixel with pre-rendered lookup
-                    // -------------------------------------------------------------
-                    // For the rare 32K video buffer - used by a few amazing games
-                    // -------------------------------------------------------------
-                    if (b32K_Mode)
+                    for (int x=0; x<(CRTC[1]); x++)
                     {
+                        *vidBufDS++ = pre_inked_mode1[pixelPtr2K[offset++]];  // Fast draw pixel with pre-rendered lookup
+                        *vidBufDS++ = pre_inked_mode1[pixelPtr2K[offset++]];  // Fast draw pixel with pre-rendered lookup
+                        // -------------------------------------------------------------
+                        // For the rare 32K video buffer - used by a few amazing games
+                        // -------------------------------------------------------------
                         if ((offset&0xFFF) >= 0x800) offset += 0x4000; // We address into the next bank of memory
+                        offset &= 0x47FF;  // Wrap is always at the 2K boundary
                     }
-                    offset &= 0x47FF;  // Wrap is always at the 2K boundary
+                }
+                else
+                {
+                    for (int x=0; x<(CRTC[1]); x++)
+                    {
+                        *vidBufDS++ = pre_inked_mode1[pixelPtr2K[offset++]];  // Fast draw pixel with pre-rendered lookup
+                        *vidBufDS++ = pre_inked_mode1[pixelPtr2K[offset++]];  // Fast draw pixel with pre-rendered lookup
+                        offset &= 0x47FF;  // Wrap is always at the 2K boundary
+                    }
                 }
 
                 // Draw border out to at least 320 pixels + 64 for overscan
                 for (u16 i=CRTC[1]; i<48;i++)
                 {
-                    *vidBufDS++ = border_color;
-                    *vidBufDS++ = border_color;
+                    *vidBufDS++ = border_color_local;
+                    *vidBufDS++ = border_color_local;
                 }
             }
             else if ((RMR & 0x03) == 0x02) // Mode 2 (640x256)
@@ -506,7 +624,7 @@ ITCM_CODE u8 crtc_render_screen_line(void)
                         // -------------------------------------------------------------
                         // For the rare 32K video buffer - used by a few amazing games
                         // -------------------------------------------------------------
-                        if (b32K_Mode)
+                        if (b32K_Mode_local)
                         {
                             if ((offset&0xFFF) >= 0x800) offset += 0x4000; // We address into the next bank of memory
                         }
@@ -516,8 +634,8 @@ ITCM_CODE u8 crtc_render_screen_line(void)
                     // Render the border out to the full 512 pixels for the DS (that's all we have)
                     for (int x=limit; x<48; x++)
                     {
-                        *vidBufDS++ = border_color;
-                        *vidBufDS++ = border_color;
+                        *vidBufDS++ = border_color_local;
+                        *vidBufDS++ = border_color_local;
                     }
                 }
                 else
@@ -528,7 +646,7 @@ ITCM_CODE u8 crtc_render_screen_line(void)
                         // -------------------------------------------------------------
                         // For the rare 32K video buffer - used by a few amazing games
                         // -------------------------------------------------------------
-                        if (b32K_Mode)
+                        if (b32K_Mode_local)
                         {
                             if ((offset&0xFFF) >= 0x800) offset += 0x4000; // We address into the next bank of memory
                         }
@@ -545,7 +663,7 @@ ITCM_CODE u8 crtc_render_screen_line(void)
                             // -------------------------------------------------------------
                             // For the rare 32K video buffer - used by a few amazing games
                             // -------------------------------------------------------------
-                            if (b32K_Mode)
+                            if (b32K_Mode_local)
                             {
                                 if ((offset&0xFFF) >= 0x800) offset += 0x4000; // We address into the next bank of memory
                             }
@@ -553,8 +671,8 @@ ITCM_CODE u8 crtc_render_screen_line(void)
                         }
                         else
                         {
-                            *vidBufDS++ = border_color;
-                            *vidBufDS++ = border_color;
+                            *vidBufDS++ = border_color_local;
+                            *vidBufDS++ = border_color_local;
                         }
                     }
                 }
@@ -574,8 +692,8 @@ ITCM_CODE u8 crtc_render_screen_line(void)
         {
             for (int x=0; x<(isDSiMode() ? 64:50); x++) // Draw out to the 512 pixel mark on DSi... DS-Lite to 400.
             {
-                *vidBufDS++ = border_color;
-                *vidBufDS++ = border_color;
+                *vidBufDS++ = border_color_local;
+                *vidBufDS++ = border_color_local;
             }
         }
     }
@@ -588,7 +706,54 @@ ITCM_CODE u8 crtc_render_screen_line(void)
         }
     }
 
+    if (DISPEN && (displayed_lines < 1000)) displayed_lines++;
+    if (displayed_lines > OVERSCAN_LINES) tall_screen = 1;
+    if ((displayed_lines == FULL_HEIGHT_LINES) && (screen_start >= 32) && (screen_start < VSYNC_TO_TOP_LINES)) early_top = screen_start;
+    prev_r1_step = CRTC[1]<<1;
     current_ds_line++;
 
     return vSyncDS;
+}
+
+// ------------------------------------------------------------------------------------
+// CRTC register write. ADVANCED driver: handle a scanline split with R0.
+// Pinball Dreams writes R0 = A (about 42), then R0 = B, then R0 = 63 so that one
+// 64us scanline holds one line of A+1 us followed by N lines of B+1 us. The N extra
+// CRTC lines move C9/C4 on (this is how it scrolls): N = (63 - A) / (B + 1).
+// ------------------------------------------------------------------------------------
+ITCM_CODE void crtc_write_register(u8 reg, u8 value)
+{
+    if ((reg == 0) && (myConfig.crtcDriver == CRTC_DRV_ADVANCED) && (CRTC[0] < 63) && (value < 63))
+    {
+        u8 previous_r0 = CRTC[0];
+        CRTC[0] = value;
+        r0_trick_hold = 50;
+        for (int n = (63 - previous_r0) / (value + 1); n > 0; n--)
+        {
+            VLC = (VLC + 1) & 0x1F;
+            if (VLC >= (CRTC[9]+1))
+            {
+                VLC = 0;
+                crtc_next_char_row();
+            }
+            if (VTAC)
+            {
+                if (--VTAC == 0) crtc_new_frame_coming_up();
+            }
+        }
+        return;
+    }
+    
+    // The row end is taken mid-scanline here, earlier than the real chip takes it. So an R4
+    // raised before the next line is drawn still counts: cancel the adjust just started.
+    if ((reg == 4) && adjust_just_started && VTAC && (value >= VCC) && (myConfig.crtcDriver == CRTC_DRV_ADVANCED))
+    {
+        VTAC = 0;
+    }
+    else if ((reg == 9) && (value < VLC)) // On CRTC 0/3 if we write R[9] lower than VLC, then VLC resets to zero
+    {        
+        VLC = 0;
+    }
+    
+    CRTC[reg] = value;
 }

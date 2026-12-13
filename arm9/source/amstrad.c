@@ -783,12 +783,7 @@ ITCM_CODE void cpu_writeport_ams(register unsigned short Port,register unsigned 
                 break;
 
             case 0x01:
-                CRTC[CRT_Idx] = Value & CRTC_MASKS[CRT_Idx];
-                if (CRT_Idx == 9)
-                {
-                    // On CRTC 0/3 if we write R[9] lower than VLC, then VLC resets to zero
-                    if (CRTC[9] < VLC)  VLC = 0;
-                }
+                crtc_write_register(CRT_Idx, Value & CRTC_MASKS[CRT_Idx]);
                 break;
         }
     }
@@ -950,6 +945,7 @@ void amstrad_reset(void)
     portDIR             = 0x00;
 
     scanline_count = 1;
+    refresh_tstates = 0;
 
     sna_last_motor = 0;
     sna_last_track = 0;
@@ -1259,14 +1255,16 @@ ITCM_CODE u32 amstrad_run(void)
             // if things are not firing perfectly on games that have very tight timings,
             // we can end up with a mess. This is a last ditch effort to get the system
             // running by skewing the CRTC VCC counter and the CPU line-based emulation.
-            // The one game that definitely is improved by this is Galactic Tomb 128K.
+            // Galactic Tomb 128K and Turrican 128K are both helped by this...
             // ---------------------------------------------------------------------------
             if (scanline_count < (250 * 16))
             {
                 VCC = 0; // Shock the monkey!
-                VLC = 0;
-                R52 = 0;
+                R52 = 0; // Reset R52 timer
+                VLC = 0; // And start a new line count
+                flip_pending = 0; // For the Advanced Driver
             }
+            
             scanline_count = 0; // Will be incremented to 1 directly below
         }
     }
