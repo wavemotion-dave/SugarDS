@@ -259,7 +259,6 @@ else place in the same directory as the emulator itself. Most users will never u
 
 Known Issues :
 -----------------------
-* Megablasters has issues with the emulated CRTC type detection and won't start except for one version which I've added a patch for: The 2020 ENGLISH Re-Release version (4 disks).
 * Imperial Mahjongg runs but is doing something that causes the emulation to misbehave. Games played after loading this game also start to act weirdly. Avoid it :)
 * Sugar City has graphical glitches top/sides. You can position and stretch the screen to largely push these off the LCD so they aren't as distracting. Cause is likely inaccurate CRTC emulation.
 * SymbOS will run but you should prefer to use the 512K .CPR which contains the full Operating System and doesn't have quirky load issues due to FDC emulation inaccuracies.
@@ -270,8 +269,9 @@ Version 1.7 - 15-Dec-2026 by wavemotion-dave
 * AY sound driver silence is now 0 to avoid pops/clicks.
 * Z80 timing improvements and fix for INDR. Added undocumented flag support. Turrican now runs properly without hacks.
 * Improvements to the CRTC driver. Pinball Dreams, Out of this World and Druid II - Enlightenment now display properly. Most games now use the accurate/strict driver and the 'Forgiving' one is just for a few stubborn games.
-* Arkanoid II timing hack removed - new CRTC driver runs it well enough.
+* Arkanoid II timing hack removed - new CRTC driver runs it fine.
 * Fix for multi-secor read/write on the FDC driver. Fixes Crime of the Abbey, R-Type 128K, Chips Challenge and a few other games so they load correctly.
+* Megablasters hack removed - latest FDC driver will load any version without problems.
 * KEY_X is now defaulted to pan down.
 
 Version 1.6 - 22-Oct-2026 by wavemotion-dave

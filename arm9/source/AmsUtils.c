@@ -966,6 +966,8 @@ void ApplyGameTweaks(char *filename)
     for (int j=0; j<strlen(szName); j++) szName[j] = toupper(szName[j]);
 
     if (strstr(szName, "ORION")         != 0)   myConfig.panAndScan = 1;   // Orion wants Pan/Scan    
+    
+    if (strstr(szName, "MEGABLAST")     != 0)   myConfig.offsetX    = 2;   // Some graphical issues on the side...
 
     if (strstr(szName, "ROBOCOP")       != 0)   myConfig.waveDirect  = 1;  // Robocop uses digitized voice
     if (strstr(szName, "CHASEH")        != 0)   myConfig.waveDirect  = 1;  // Chase HQ uses digitized voice

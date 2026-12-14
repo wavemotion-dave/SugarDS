@@ -120,7 +120,7 @@ void compute_pre_inked(u8 mode)
             pre_inked_mode2b[pixel] = (pixel7 << 24) | (pixel6 << 16) | (pixel5 << 8) | (pixel4 << 0);
             pre_inked_mode2a[pixel] = (pixel3 << 24) | (pixel2 << 16) | (pixel1 << 8) | (pixel0 << 0);
             
-            pre_inked_mode2c[pixel] = (pixel7 << 24) | (pixel5 << 16) | (pixel3 << 8) | (pixel1 << 0);
+            pre_inked_mode2c[pixel] = ((pixel7 | pixel6) << 24) | ((pixel5 | pixel4) << 16) | ((pixel3 | pixel2) <<  8) | ((pixel1 | pixel0) <<  0);
         }
     }
 }
@@ -965,19 +965,7 @@ void amstrad_reset(void)
 
     if (amstrad_mode == MODE_DSK)
     {
-        // ---------------------------------------------------
-        // Check if this is MEGABLASTERS 2020 Re-Release
-        // This needs a patch to get it past the CRCT checks
-        // since this emulation is not accurate enough...
-        // ---------------------------------------------------
-        if (getCRC32(ROM_Memory+0x100, 0x1000) == 0xC7119924)
-        {
-            amstrad_mode = MODE_MEG;
-        }
-        else
-        {
-            DiskInsert(initial_file, false);
-        }
+        DiskInsert(initial_file, false);
     }
 
     if (amstrad_mode == MODE_CPR)
@@ -990,13 +978,8 @@ void amstrad_reset(void)
         DandanatorLoad();
         ConfigureMemory();
     }
-    else if ((amstrad_mode == MODE_SNA) || (amstrad_mode == MODE_MEG))
+    else if (amstrad_mode == MODE_SNA)
     {
-        if (amstrad_mode == MODE_MEG)
-        {
-            memcpy(ROM_Memory, MEGALOAD, sizeof(MEGALOAD));
-        }
-
         // ----------------------------------
         // The memory .SNA snapshot format.
         // ----------------------------------
@@ -1198,12 +1181,6 @@ void amstrad_reset(void)
                     }
                 }
             }
-        }
-
-        // If MEGABLASTERS, switch back the original diskette
-        if (amstrad_mode == MODE_MEG)
-        {
-            DiskInsert(initial_file, true);
         }
     }
 

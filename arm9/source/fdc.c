@@ -62,32 +62,50 @@ FDC_t fdc;
 
 u8 DISK_IMAGE_BUFFER[896*1024]; // Big enough for any 3" or 3.5" disk format
 
+
 int SeekSector( int *pos )
 {
     floppy_sound = 2;
     floppy_action = 0;
 
     *pos = 0;
+
+    int lastR = -1;
+
     for ( int i = 0; i < fdc.CurrTrackDatasDSK[fdc.Side].NbSect; i++ )
     {
-        if ( (fdc.CurrTrackDatasDSK[fdc.Side].Sect[ i ].C == fdc.C) &&
-             (fdc.CurrTrackDatasDSK[fdc.Side].Sect[ i ].H == fdc.H) &&
-             (fdc.CurrTrackDatasDSK[fdc.Side].Sect[ i ].R == fdc.R) &&
-             (fdc.CurrTrackDatasDSK[fdc.Side].Sect[ i ].N == fdc.N) )
+        if ( (fdc.CurrTrackDatasDSK[fdc.Side].Sect[i].C == fdc.C) &&
+             (fdc.CurrTrackDatasDSK[fdc.Side].Sect[i].H == fdc.H) )
+        {
+            if (fdc.CurrTrackDatasDSK[fdc.Side].Sect[i].R > lastR)
+                lastR = fdc.CurrTrackDatasDSK[fdc.Side].Sect[i].R;
+        }
+
+        if ( (fdc.CurrTrackDatasDSK[fdc.Side].Sect[i].C == fdc.C) &&
+             (fdc.CurrTrackDatasDSK[fdc.Side].Sect[i].H == fdc.H) &&
+             (fdc.CurrTrackDatasDSK[fdc.Side].Sect[i].R == fdc.R) &&
+             (fdc.CurrTrackDatasDSK[fdc.Side].Sect[i].N == fdc.N) )
         {
             fdc.sector_index = (i + 1) % fdc.CurrTrackDatasDSK[fdc.Side].NbSect;
-            return( ( UBYTE )i );
+            return( (UBYTE)i );
         }
         else
         {
-            *pos += fdc.CurrTrackDatasDSK[fdc.Side].Sect[ i ].SectSize;
+            *pos += fdc.CurrTrackDatasDSK[fdc.Side].Sect[i].SectSize;
         }
     }
 
+    // No matching sector. Determine whether we actually ran
+    // beyond the final sector number on this cylinder/head.
+    if (lastR >= 0 && fdc.R > lastR)
+        fdc.ST1 |= ST1_EN;
+
     fdc.ST0 |= ST0_IC1;
     fdc.ST1 |= ST1_ND;
+
     return( -1 );
 }
+
 
 
 void ReadCHRN( void )
@@ -106,10 +124,10 @@ void ReadCHRN( void )
 static void SetST0( void )
 {
     fdc.ST0 = 0; // drive 00 (A:)
-    
-    if ( !fdc.Motor || fdc.Drive || !fdc.Image )
+
+    if ( fdc.Drive || !fdc.Image )
     {
-        fdc.ST0 |= ST0_IC1 | ST0_NR; // Not ready... No Motor, or No Drive or No Disk Image
+        fdc.ST0 |= ST0_IC1 | ST0_NR; // Not ready... No Drive or No Disk Image
     }
 
     if (fdc.Side)
@@ -120,7 +138,7 @@ static void SetST0( void )
     {
         fdc.ST0 &= ~ST0_HD;
     }
-    
+
     // Status 1 and 2 will get filled in as we progress
     fdc.ST1 = 0;
     fdc.ST2 = 0;
@@ -163,7 +181,7 @@ static int ReadST0( int val )
         }
     }
 
-    if (fdc.Motor && fdc.Image && !fdc.Drive)
+    if (fdc.Image && !fdc.Drive)
     {
         fdc.ST0 &= ~ST0_NR;
     }
@@ -202,7 +220,7 @@ static int ReadST3( int val )
     fdc.state = 0;
     fdc.Status &= ~STATUS_CB & ~STATUS_DIO;
 
-    if ( fdc.Motor && !fdc.Drive && fdc.Image)
+    if ( !fdc.Drive && fdc.Image)
     {
         fdc.ST3 |= ST3_RY; // Drive ready
     }
@@ -424,9 +442,9 @@ static int ReadData( int val )
         fdc.rd_sect = SeekSector( &fdc.rd_newPos );
         if (fdc.rd_sect != -1)
         {
-            fdc.ST1 = fdc.CurrTrackDatasDSK[fdc.Side].Sect[fdc.rd_sect].ST1 & 0x25;  // Grab the ST1 field from the sector info 
-            fdc.ST2 = fdc.CurrTrackDatasDSK[fdc.Side].Sect[fdc.rd_sect].ST1 & 0x61;  // Grab the ST2 field from the sector info 
-            
+            fdc.ST1 = fdc.CurrTrackDatasDSK[fdc.Side].Sect[fdc.rd_sect].ST1 & 0x25;  // Grab the ST1 field from the sector info
+            fdc.ST2 = fdc.CurrTrackDatasDSK[fdc.Side].Sect[fdc.rd_sect].ST1 & 0x61;  // Grab the ST2 field from the sector info
+
             if (fdc.CurrTrackDatasDSK[fdc.Side].Sect[fdc.rd_sect].N)
             {
                 fdc.rd_SectorSize = 128 << fdc.CurrTrackDatasDSK[fdc.Side].Sect[fdc.rd_sect].N;
@@ -466,7 +484,11 @@ static int ReadData( int val )
                   ReadData(0);      // Back into the data phase
                 }
                 else
+                {
+                  fdc.R--; // Restore last valid sector
+                  fdc.ST1 |= ST1_EN;
                   fdc.Status &= ~STATUS_EXM;
+                }
             }
             return( data );
         }
@@ -477,7 +499,7 @@ static int ReadData( int val )
         return( fdc.ST0 );
 
     case 11 :
-        return( fdc.ST1 | ST1_EN );
+        return( fdc.ST1 );
 
     case 12 :
         return( fdc.ST2 );
@@ -541,7 +563,7 @@ static int WriteData( int val )
             {
                 fdc.wr_SectorSize = fdc.CurrTrackDatasDSK[fdc.Side].Sect[fdc.wr_sect].SectSize;
             }
-            
+
 
             if (fdc.DiskInfo.TrackSize != 0) // If we are a standard (non-Extended) disk...
                 fdc.wr_cntdata = ( fdc.wr_sect * fdc.CurrTrackDatasDSK[fdc.Side].SectSize ) << 8;
@@ -579,7 +601,11 @@ static int WriteData( int val )
                   WriteData(0);     // Back into the data phase
                 }
                 else
+                {
+                  fdc.R--; // Restore last valid sector
+                  fdc.ST1 |= ST1_EN;
                   fdc.Status &= ~STATUS_EXM;
+                }
             }
             return( 0 );
         }
@@ -656,7 +682,7 @@ void FDC_frame(void)
 {
     if (fdc.ReadyIn)
     {
-        if (--fdc.ReadyIn == 0) 
+        if (--fdc.ReadyIn == 0)
         {
             fdc.Image=1;
             fdc.ST0 &= ~ST0_NR;
@@ -802,9 +828,9 @@ void ReadDiskMem(u8 *rom, u32 romsize)
     // ---------------------------------------------------------------------------
     fdc.ReadyIn = 25;
     fdc.FlagWrite=0;
-    
+
     fdc.ST0 |= ST0_NR;
-    fdc.ST0 |= ( ST0_IC1 | ST0_IC2 );    
+    fdc.ST0 |= ( ST0_IC1 | ST0_IC2 );
 
     // --------------------------------------------------------------------------------------------
     // Note: there is some confusion as to whether two sides should have the bit set or reset.

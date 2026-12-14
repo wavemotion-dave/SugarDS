@@ -680,6 +680,11 @@ void DisplayStatusLine(bool bForce)
         DSPrint(0,  0, 2, (char*)"Z");
         DSPrint(31, 0, 2, (char*)"Y");
     }
+    else
+    {
+        DSPrint(0,  0, 6, (char*)" ");
+        DSPrint(31, 0, 6, (char*)" ");
+    }
 }
 
 // ---------------------------------
@@ -1486,7 +1491,15 @@ void SugarDS_main(void)
       if ((nds_key & KEY_L) && (nds_key & KEY_R) && (nds_key & KEY_X))
       {
             lcdSwap();
+            debug_save();
             WAITVBL;WAITVBL;WAITVBL;WAITVBL;WAITVBL;WAITVBL;
+      }
+      else if ((nds_key & KEY_L) && (nds_key & KEY_R) && (nds_key & KEY_Y))
+      {
+            myConfig.panAndScan ^= 1;
+            mode2_offset = mode1_offset = 0;
+            mode1_scale = mode2_scale = 0;
+            WAITVBL;WAITVBL;WAITVBL;WAITVBL
       }
       else if (nds_key & (KEY_L | KEY_R))
       {
@@ -1939,12 +1952,25 @@ ITCM_CODE void irqVBlank(void)
         xdxBG = ((320 / mode1_scale) << 8) | (320 % mode1_scale);
     }
     
-    xdxBG = 0x100;
+    // ---------------------------------------------------------------
+    // This whole jitter section is an attempt to trick the eye.
+    // Most of our rendering is done at 320 pixels but the poor
+    // old DS only has 256 pixel resolution in the X direction.
+    // So we offset the two (identical) images by a small fractional
+    // pixel amount that causes a bit of blurring (hopefully not
+    // too much!) and the eye will see some of the missing details.
+    // ---------------------------------------------------------------
+    static u8 jitter_phase = 0;
 
-    REG_BG2X = cxBG;
+    s16 bg2_jitter = jitter_phase ? 64 : 0;
+
+    REG_BG2X = cxBG - bg2_jitter;
     REG_BG2Y = cyBG;
-    REG_BG3X = cxBG+JITTER_X[myConfig.jitter];
-    REG_BG3Y = cyBG+JITTER_Y[myConfig.jitter];
+
+    REG_BG3X = cxBG + JITTER_X[myConfig.jitter];
+    REG_BG3Y = cyBG + JITTER_Y[myConfig.jitter];
+
+    jitter_phase ^= 1;    
 
     REG_BG2PA = xdxBG;
     REG_BG2PD = ydyBG;

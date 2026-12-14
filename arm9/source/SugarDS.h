@@ -205,7 +205,6 @@ extern u16 mode1_scale;
 #define MODE_CPR            2
 #define MODE_DAN            3
 #define MODE_SNA            4
-#define MODE_MEG            5
 
 #define WAITVBL swiWaitForVBlank(); swiWaitForVBlank(); swiWaitForVBlank(); swiWaitForVBlank(); swiWaitForVBlank();
 
@@ -213,7 +212,6 @@ extern unsigned char BASIC_6128[16384];
 extern unsigned char OS_6128[16384];
 extern unsigned char AMSDOS[16384];
 extern unsigned char PARADOS[16384];
-extern unsigned char MEGALOAD[40377];
 
 extern u8 DISK_IMAGE_BUFFER[];
 
