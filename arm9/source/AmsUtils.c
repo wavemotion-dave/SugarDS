@@ -39,7 +39,7 @@ char        szFile[256];
 u32         file_size = 0;
 char        strBuf[40];
 u8          bShowInstructions = 0;
-u8          hack_int_acknoledge = 0;
+u8          hack_interrupt_short_timing = 0;
 
 struct Config_t         AllConfigs[MAX_CONFIGS];
 struct Config_t         myConfig __attribute((aligned(4))) __attribute__((section(".dtcm")));
@@ -894,7 +894,6 @@ void SetDefaultGameConfig(void)
 
     MapPlayer1();                // Default to Player 1 Joystick mapping
 
-    myConfig.r52IntVsync = 0;                           // Normal Interrupt timing
     myConfig.autoFire    = 0;                           // Default to no auto-fire on either button
     myConfig.dpad        = DPAD_NORMAL;                 // Normal DPAD use - mapped to joystick
     myConfig.autoLoad    = 1;                           // Default is to to auto-load Disk Games
@@ -906,15 +905,16 @@ void SetDefaultGameConfig(void)
     myConfig.scaleY      = 200;                         // Scale the 200 pixels of display to the DS 200 (yes, there is only 192 so this will cut... use PAN UP/DN)
 
     myConfig.autoSize    = 1;                           // Default to Auto-Size the screen
-    myConfig.waveDirect  = 0;                           // Default is normal sound driver
+    myConfig.waveDirect  = isDSiMode() ? 1:0;           // Default is normal sound driver for DS-Lite and Wave Direct for DSi/XL/LL
     myConfig.screenTop   = 0;                           // Normal screen top position
     myConfig.panAndScan  = 0;                           // Default to compressed 320/640 to fit on LCD
     myConfig.diskWrite   = 1;                           // Default is to allow write back to SD
-    myConfig.crtcDriver  = CRTC_DRV_STANDARD;           // Default is standard driver
+    myConfig.crtcDriver  = CRTC_DRV_NORMAL;             // Default is normal CRTC driver
     myConfig.reserved0   = 0;
     myConfig.reserved1   = 0;
     myConfig.reserved2   = 0;
     myConfig.reserved3   = 0;
+    myConfig.reserved4   = 0;
 }
 
 // ----------------------------------------------------------
@@ -959,6 +959,39 @@ void LoadConfig(void)
     }
 }
 
+void ApplyGameTweaks(char *filename)
+{
+    static char szName[MAX_FILENAME_LEN+1];
+    strcpy(szName, filename);
+    for (int j=0; j<strlen(szName); j++) szName[j] = toupper(szName[j]);
+
+    if (strstr(szName, "ORION")         != 0)   myConfig.panAndScan = 1;                     // Orion wants Pan/Scan    
+
+    if (strstr(szName, "DIZZY3")        != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
+    if (strstr(szName, "DIZZY 3")       != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
+    if (strstr(szName, "DIZZY-III")     != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
+    if (strstr(szName, "DIZZY III")     != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
+    if (strstr(szName, "FANTASY WORLD") != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
+
+    if (strstr(szName, "ROBOCOP")       != 0)   myConfig.waveDirect  = 1;  // Robocop uses digitized voice
+    if (strstr(szName, "CHASEH")        != 0)   myConfig.waveDirect  = 1;  // Chase HQ uses digitized voice
+    if (strstr(szName, "CHASE H")       != 0)   myConfig.waveDirect  = 1;  // Chase HQ uses digitized voice
+    if (strstr(szName, "MANIC")         != 0)   myConfig.waveDirect  = 1;  // Manic Miner uses digitized sounds
+    if (strstr(szName, "BATMAN FOR")    != 0)   myConfig.waveDirect  = 1;  // Batman Forever uses digitized sounds
+    if (strstr(szName, "BATMANFOR")     != 0)   myConfig.waveDirect  = 1;  // Batman Forever uses digitized sounds
+    if (strstr(szName, "MAHJONG")       != 0)   myConfig.waveDirect  = 1;  // Imperial Mahjong uses digitized sounds
+    
+    hack_interrupt_short_timing = 0;
+    if (strstr(szName, "OF DOH")        != 0)   {myConfig.crtcDriver  = CRTC_DRV_FORGIVING; hack_interrupt_short_timing  = 1;}  // Arkanoid II - Revenge of Doh hack
+    if (strstr(szName, "OFDOH")         != 0)   {myConfig.crtcDriver  = CRTC_DRV_FORGIVING; hack_interrupt_short_timing  = 1;}  // Arkanoid II - Revenge of Doh hack
+    if (strstr(szName, "OF_DOH")        != 0)   {myConfig.crtcDriver  = CRTC_DRV_FORGIVING; hack_interrupt_short_timing  = 1;}  // Arkanoid II - Revenge of Doh hack
+    if (strstr(szName, "OF-DOH")        != 0)   {myConfig.crtcDriver  = CRTC_DRV_FORGIVING; hack_interrupt_short_timing  = 1;}  // Arkanoid II - Revenge of Doh hack
+    if (strstr(szName, "NOID II")       != 0)   {myConfig.crtcDriver  = CRTC_DRV_FORGIVING; hack_interrupt_short_timing  = 1;}  // Arkanoid II - Revenge of Doh hack
+
+    if (strstr(szName, "BATMAN FOR")    != 0)   myConfig.crtcDriver = CRTC_DRV_FORGIVING;    // Batman Forever Demo doesn't handle the normal CRTC driver well
+    if (strstr(szName, "BATMANFOR")     != 0)   myConfig.crtcDriver = CRTC_DRV_FORGIVING;    // Batman Forever Demo doesn't handle the normal CRTC driver well
+}
+
 // -------------------------------------------------------------------------
 // Try to match our loaded game to a configuration my matching CRCs
 // -------------------------------------------------------------------------
@@ -969,45 +1002,15 @@ void FindConfig(char *filename)
     // below, we will fill in the config with data read from the file.
     // -----------------------------------------------------------------
     SetDefaultGameConfig();
-
+    
     // ---------------------------------------------------------------------
     // And now some special cases for games that require different settings
     // ---------------------------------------------------------------------
-    static char szName[MAX_FILENAME_LEN+1];
-    strcpy(szName, filename);
-    for (int j=0; j<strlen(szName); j++) szName[j] = toupper(szName[j]);
+    ApplyGameTweaks(filename);
 
-    if (strstr(szName, "FOREVER")       != 0)   myConfig.crtcDriver = CRTC_DRV_STANDARD;    // Batman Forever Demo doesn't handle the advanced driver well
-
-    if (strstr(szName, "PINBALL")       != 0)   myConfig.crtcDriver = CRTC_DRV_ADVANCED;    // Pinball Dreams needs the Advanced Driver
-    if (strstr(szName, "PD.")           != 0)   myConfig.crtcDriver = CRTC_DRV_ADVANCED;    // Pinball Dreams needs the Advanced Driver
-    if (strstr(szName, "CAULDRON")      != 0)   myConfig.crtcDriver = CRTC_DRV_ADVANCED;    // Super Cauldron needs the Advanced Driver
-    if (strstr(szName, "PREHISTORIK")   != 0)   myConfig.crtcDriver = CRTC_DRV_ADVANCED;    // Prehistorik II needs the Advanced Driver
-    if (strstr(szName, "DRUID")         != 0)   myConfig.crtcDriver = CRTC_DRV_ADVANCED;    // Druid II - Enlightenment needs the Advanced Driver
-    if (strstr(szName, "ENLIGHT")       != 0)   myConfig.crtcDriver = CRTC_DRV_ADVANCED;    // Druid II - Enlightenment needs the Advanced Driver    
-    if (strstr(szName, "THIS WORLD")    != 0)   myConfig.crtcDriver = CRTC_DRV_ADVANCED;    // Out of this World needs the Advanced Driver
-    if (strstr(szName, "CHIPS")         != 0)   myConfig.crtcDriver = CRTC_DRV_ADVANCED;    // Chips Challenge works slightly better with the Advanced Driver
-    if (strstr(szName, "ORION")         != 0)   myConfig.crtcDriver = CRTC_DRV_ADVANCED;    // Orion Prime is slightly better with the Advanced Driver
-
-    if (strstr(szName, "DIZZY3")        != 0)   myConfig.r52IntVsync = 1;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
-    if (strstr(szName, "DIZZY 3")       != 0)   myConfig.r52IntVsync = 1;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
-    if (strstr(szName, "DIZZY-III")     != 0)   myConfig.r52IntVsync = 1;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
-    if (strstr(szName, "DIZZY III")     != 0)   myConfig.r52IntVsync = 1;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
-    if (strstr(szName, "FANTASY WORLD") != 0)   myConfig.r52IntVsync = 1;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
-
-    if (strstr(szName, "ROBOCOP")       != 0)   myConfig.waveDirect  = 1;  // Robocop uses digitized voice
-    if (strstr(szName, "CHASEH")        != 0)   myConfig.waveDirect  = 1;  // Chase HQ uses digitized voice
-    if (strstr(szName, "CHASE H")       != 0)   myConfig.waveDirect  = 1;  // Chase HQ uses digitized voice
-    if (strstr(szName, "MANIC")         != 0)   myConfig.waveDirect  = 1;  // Manic Miner uses digitized sounds
-    if (strstr(szName, "BATMAN FOR")    != 0)   myConfig.waveDirect  = 1;  // Batman Forever uses digitized sounds
-    if (strstr(szName, "BATMANFOR")     != 0)   myConfig.waveDirect  = 1;  // Batman Forever uses digitized sounds
-    
-    hack_int_acknoledge = 0;
-    if (strstr(szName, "OF DOH")        != 0)   hack_int_acknoledge  = 1;  // Arkanoid II - Revenge of Doh hack
-    if (strstr(szName, "OFDOH")         != 0)   hack_int_acknoledge  = 1;  // Arkanoid II - Revenge of Doh hack
-    if (strstr(szName, "OF_DOH")        != 0)   hack_int_acknoledge  = 1;  // Arkanoid II - Revenge of Doh hack
-    if (strstr(szName, "OF-DOH")        != 0)   hack_int_acknoledge  = 1;  // Arkanoid II - Revenge of Doh hack
-
+    // ---------------------------------------------------------------
+    // Finally, go look for the game in our config database...
+    // ---------------------------------------------------------------
     for (u16 slot=0; slot<MAX_CONFIGS; slot++)
     {
         if (AllConfigs[slot].game_crc == file_crc)  // Got a match?!
@@ -1047,10 +1050,9 @@ const struct options_t Option_Table[2][20] =
         {"NDS D-PAD",      {"NORMAL", "DIAGONALS", "SLIDE-N-GLIDE"},                            &myConfig.dpad,              3},
         {"GAME SPEED",     {"100%", "110%", "120%", "130%", "90%", "80%"},                      &myConfig.gameSpeed,         6},
         {"MODE 1/2",       {"SCALE/COMPRESS", "320 PAN+SCAN"},                                  &myConfig.panAndScan,        2},
-        {"R52  VSYNC",     {"NORMAL", "FORGIVING", "STRICT"},                                   &myConfig.r52IntVsync,       3},
         {"SOUND DRV",      {"NORMAL", "WAVE DIRECT"},                                           &myConfig.waveDirect,        2},
         {"DISK WRITE",     {"OFF", "ALLOWED"},                                                  &myConfig.diskWrite,         2},
-        {"CRTC DRIVER",    {"STANDARD", "ADVANCED"},                                            &myConfig.crtcDriver,        2},
+        {"CRTC DRIVER",    {"NORMAL", "FORGIVING"},                                             &myConfig.crtcDriver,        2},
 
         {NULL,             {"",      ""},                                                       NULL,                        1},
     },

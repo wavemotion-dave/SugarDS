@@ -61,7 +61,7 @@ u8  *cpc_ScreenPage      __attribute__((section(".dtcm"))) = 0;    // Screen Mem
 u16 escapeClause         __attribute__((section(".dtcm"))) = 0;    // To ensure we never let the DS get stuck
 u32 raster_counter       __attribute__((section(".dtcm"))) = 0;    // This is where we are in the CPC graphics memory
 
-int R52_INT_ON_VSYNC[]   __attribute__((section(".dtcm"))) = {28, 20, 32}; // To allow a bit of unofficial wiggle room for imperfect emulation
+int R52_INT_ON_VSYNC[]   __attribute__((section(".dtcm"))) = {31, 20}; // To allow a bit of unofficial wiggle room for imperfect emulation
 u8 vSyncSeen             __attribute__((section(".dtcm"))) = 0;    // Set to '1' when we've seen a CRTC VSYNC
 u8 display_disable_in    __attribute__((section(".dtcm"))) = 0;    // Number of scanlines before we disable the output
 u8 b32K_Mode             __attribute__((section(".dtcm"))) = 0;    // Set to '1' if we are in 32K CRTC mode (wrap into next block of RAM)
@@ -187,10 +187,10 @@ static __attribute__((noinline)) void crtc_start_vsync(void)
     vsync_off_count = 16; // And turn off in 16 scanlines
     vSyncSeen = 1;        // We've seen a vSync
 
-    if (myConfig.crtcDriver != CRTC_DRV_ADVANCED)
+    if (myConfig.crtcDriver == CRTC_DRV_FORGIVING)
     {
-        flip_pending = 1;     // STANDARD: every VSYNC ends the DS frame
-        rupture_hold = 0;
+        flip_pending = 1;     // FORGIVING: every VSYNC ends the DS frame
+        rupture_hold = 0;     // No Rupture handling...
     }
     else if (lines_since_flyback >= MIN_LINES_PER_TV_FRAME)
     {
@@ -246,7 +246,7 @@ ITCM_CODE void crtc_new_frame_coming_up(void)
     // -------------------------------------------------------------
     b32K_Mode = ((CRTC[12] & 0xC) == 0xC) ? 1:0;
 
-    if (myConfig.crtcDriver == CRTC_DRV_ADVANCED)
+    if (myConfig.crtcDriver == CRTC_DRV_NORMAL)
     {
         VCC = 0;        // And we're at the top of the raster memory
         VLC = 0;        // And start a new line count
@@ -351,7 +351,7 @@ ITCM_CODE u8 crtc_render_screen_line(void)
             // According to spec, must be above 31 to fire interrupt here
             // But as the timing of SugarDS isn't perfect, we are more forgiving...
             // --------------------------------------------------------------------
-            if (R52 >= R52_INT_ON_VSYNC[myConfig.r52IntVsync]) crtc_r52_int();
+            if (R52 >= R52_INT_ON_VSYNC[myConfig.crtcDriver]) crtc_r52_int();
             R52 = 0;                // Always reset the R52 counter on VSync+2
             if (flip_pending)
             {
@@ -387,11 +387,11 @@ ITCM_CODE u8 crtc_render_screen_line(void)
     {
         VLC = 0;                // Reset counter - build up the next character line
 
-        if (myConfig.crtcDriver == CRTC_DRV_ADVANCED) // 'ADVANCED' Driver
+        if (myConfig.crtcDriver == CRTC_DRV_NORMAL) // 'ADVANCED' Driver
         {
             crtc_next_char_row();
         }
-        else // 'STANDARD' Driver
+        else // 'FORGIVING' Driver
         {
             VCC = (VCC+1) & 0x7F;   // We have finished one vertical character
 
@@ -449,8 +449,6 @@ ITCM_CODE u8 crtc_render_screen_line(void)
     if (--escapeClause == 0)
     {
         escapeClause = 350;     // Reset the watchdog
-        VCC = 0;                // Start again... something went wrong
-        ma_row = r12_screen_offset;
         vSyncDS = 1;            // Inform caller of frame end - our DS 'vSync' if you will...
     }
 
@@ -501,12 +499,12 @@ ITCM_CODE u8 crtc_render_screen_line(void)
             u8 *pixelPtr2K;
             u32 offset;
             
-            if (myConfig.crtcDriver == CRTC_DRV_ADVANCED)
+            if (myConfig.crtcDriver == CRTC_DRV_NORMAL)
             {
                 pixelPtr2K = (cpc_ScreenPage + ((VLC&7) * 2048));
                 offset = ma_row;                  // Already includes R12/R13
             }
-            else
+            else // CRTC_DRV_FORGIVING...
             {
                 pixelPtr2K = (cpc_ScreenPage + (((raster_counter) % (CRTC[9]+1)) * 2048));
                 offset = (((raster_counter)/(CRTC[9]+1)) * (CRTC[1]<<1));
@@ -617,10 +615,9 @@ ITCM_CODE u8 crtc_render_screen_line(void)
                     u8 limit = (CRTC[1] <= 48) ? CRTC[1] : 48;
                     for (int x=0; x<limit; x++)    // Best we can do is render 512 pixels
                     {
-                        *vidBufDS++ = pre_inked_mode2c[pixelPtr2K[offset]];  // Fast draw pixel with pre-rendered lookup
-                        offset++;
-                        *vidBufDS++ = pre_inked_mode2c[pixelPtr2K[offset]];  // Fast draw pixel with pre-rendered lookup
-                        offset++;
+                        *vidBufDS++ = pre_inked_mode2c[pixelPtr2K[offset++]];  // Fast draw pixel with pre-rendered lookup
+                        *vidBufDS++ = pre_inked_mode2c[pixelPtr2K[offset++]];  // Fast draw pixel with pre-rendered lookup
+
                         // -------------------------------------------------------------
                         // For the rare 32K video buffer - used by a few amazing games
                         // -------------------------------------------------------------
@@ -638,7 +635,7 @@ ITCM_CODE u8 crtc_render_screen_line(void)
                         *vidBufDS++ = border_color_local;
                     }
                 }
-                else
+                else // Pan/Scan Enabled...
                 {
                     if (mode2_offset)
                     {
@@ -723,7 +720,7 @@ ITCM_CODE u8 crtc_render_screen_line(void)
 // ------------------------------------------------------------------------------------
 ITCM_CODE void crtc_write_register(u8 reg, u8 value)
 {
-    if ((reg == 0) && (myConfig.crtcDriver == CRTC_DRV_ADVANCED) && (CRTC[0] < 63) && (value < 63))
+    if ((reg == 0) && (myConfig.crtcDriver == CRTC_DRV_NORMAL) && (CRTC[0] < 63) && (value < 63))
     {
         u8 previous_r0 = CRTC[0];
         CRTC[0] = value;
@@ -746,7 +743,7 @@ ITCM_CODE void crtc_write_register(u8 reg, u8 value)
     
     // The row end is taken mid-scanline here, earlier than the real chip takes it. So an R4
     // raised before the next line is drawn still counts: cancel the adjust just started.
-    if ((reg == 4) && adjust_just_started && VTAC && (value >= VCC) && (myConfig.crtcDriver == CRTC_DRV_ADVANCED))
+    if ((reg == 4) && adjust_just_started && VTAC && (value >= VCC) && (myConfig.crtcDriver == CRTC_DRV_NORMAL))
     {
         VTAC = 0;
     }

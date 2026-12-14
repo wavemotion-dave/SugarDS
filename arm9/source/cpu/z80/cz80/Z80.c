@@ -392,9 +392,9 @@ ITCM_CODE void IntZ80(Z80 *R,word Vector)
 
     if((CPU.IFF&IFF_1)||(Vector==INT_NMI))
     {
-      if (hack_int_acknoledge)
+      if (hack_interrupt_short_timing)
       {
-          CPU.TStates += 8;
+          CPU.TStates += 4;
       }
       else
       {
@@ -534,6 +534,8 @@ ITCM_CODE static void CodesED(void)
 #include "CodesED.h"
     case PFX_ED:
       CPU.PC.W--;break;
+    case 0x00: // 8-TState no-op
+        break;
     default:
       if(CPU.TrapBadOps) Trap_Bad_Ops(" ED ", I, CPU.PC.W-4);
   }

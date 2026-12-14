@@ -258,7 +258,7 @@ void SoundUnPause(void)
 // We were using the normal ARM7 sound core but it sounded "scratchy" and so with the help
 // of FluBBa, we've swiched over to the maxmod sound core which performs much better.
 // --------------------------------------------------------------------------------------------
-#define sample_rate         (30800)    // To roughly match how many samples (4x per scanline x 312 scanlines x 50 frames)
+#define sample_rate         (30700)    // To roughly match how many samples (2x per scanline x 312 scanlines x 50 frames). Undershoot slightly.
 #define buffer_size         (512+16)   // Enough buffer that we don't have to fill it too often. Must be multiple of 16.
 
 mm_ds_system sys   __attribute__((section(".dtcm")));
@@ -319,12 +319,12 @@ ITCM_CODE mm_word OurSoundMixer(mm_word len, mm_addr dest, mm_stream_formats for
 }
 
 // --------------------------------------------------------------------------------------------
-// This is called when we want to sample the audio directly - we grab 4x AY samples that
+// This is called when we want to sample the audio directly - we grab 2x AY samples that
 // will be played back by the mixer routine directly above...
 // --------------------------------------------------------------------------------------------
-s16 mixbufAY[4]  __attribute__((section(".dtcm")));
 ITCM_CODE void processDirectAudio(void)
 {
+    s16 mixbufAY[4];
     ay38910Mixer(2, mixbufAY, &myAY);
 
     for (u8 i=0; i<2; i++)
@@ -332,7 +332,7 @@ ITCM_CODE void processDirectAudio(void)
         if (breather) {return;}
         mixer[mixer_write] = mixbufAY[i];
         mixer_write++; mixer_write &= WAVE_DIRECT_BUF_SIZE;
-        if (((mixer_write+1)&WAVE_DIRECT_BUF_SIZE) == mixer_read) {breather = 2048;}
+        if (((mixer_write+1)&WAVE_DIRECT_BUF_SIZE) == mixer_read) {breather = 1024;}
     }
 }
 
@@ -405,6 +405,8 @@ void setupStream(void)
 
 void sound_chip_reset()
 {
+  s16 mixbufAY[4];
+  
   //  ----------------------------------------
   //  The AY sound chip for the Amstrad CPC
   //  ----------------------------------------

@@ -20,7 +20,7 @@
 #define MAX_ROM_SIZE               (1024*1024) // 1024K is big enough for any disk / cart / snapshot
 
 #define MAX_CONFIGS                 890
-#define CONFIG_VERSION              0x0009
+#define CONFIG_VERSION              0x000A
 
 #define AMSTRAD_FILE                0x01
 #define DIRECTORY                   0x02
@@ -33,8 +33,8 @@
 #define DPAD_DIAGONALS              1
 #define DPAD_SLIDE_N_GLIDE          2
 
-#define CRTC_DRV_STANDARD           0
-#define CRTC_DRV_ADVANCED           1
+#define CRTC_DRV_NORMAL             0   // The more strict CRTC driver with semi-accurate Rupture handling
+#define CRTC_DRV_FORGIVING          1   // The more forgiving CRTC driver needed for some games
 
 #define SLOT6_ROM   ((u8*)0x068A0000)
 
@@ -87,7 +87,6 @@ struct __attribute__((__packed__)) Config_t
     u32 game_crc;
     u8  keymap[10];
     u8  autoFire;
-    u8  r52IntVsync;
     u8  jitter;    
     u8  dpad;
     u8  autoLoad;
@@ -102,6 +101,7 @@ struct __attribute__((__packed__)) Config_t
     u8  reserved1;
     u8  reserved2;
     u8  reserved3;
+    u8  reserved4;
     s8  offsetX;
     s8  offsetY;
     s16 scaleX;
@@ -113,7 +113,7 @@ extern struct GlobalConfig_t myGlobalConfig;
 
 extern u8 last_special_key;
 extern u8 last_special_key_dampen;
-extern u8 hack_int_acknoledge;
+extern u8 hack_interrupt_short_timing;
 
 extern u16 JoyState;                    // Joystick / Paddle management
 

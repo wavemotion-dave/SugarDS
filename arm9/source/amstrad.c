@@ -82,7 +82,7 @@ u16 DAN_WaitCFG   __attribute__((section(".dtcm"))) = 0x00;   // When waiting fo
 u8  DAN_Follow    __attribute__((section(".dtcm"))) = 28;     // FollowRomEn bank for zone 0 (poor man 'ROMBOX')
 u8  DAN_WaitRET   __attribute__((section(".dtcm"))) = 0;      // Set to '1' if we wait for a RET to configure memory
 
-ITCM_CODE void compute_pre_inked(u8 mode)
+void compute_pre_inked(u8 mode)
 {
     if (mode == 0) // Mode 0
     {
@@ -119,6 +119,7 @@ ITCM_CODE void compute_pre_inked(u8 mode)
 
             pre_inked_mode2b[pixel] = (pixel7 << 24) | (pixel6 << 16) | (pixel5 << 8) | (pixel4 << 0);
             pre_inked_mode2a[pixel] = (pixel3 << 24) | (pixel2 << 16) | (pixel1 << 8) | (pixel0 << 0);
+            
             pre_inked_mode2c[pixel] = (pixel7 << 24) | (pixel5 << 16) | (pixel3 << 8) | (pixel1 << 0);
         }
     }
@@ -1250,19 +1251,23 @@ ITCM_CODE u32 amstrad_run(void)
             CPU.Target = 0;
 
             // ---------------------------------------------------------------------------
-            // If we came up significantly short we make an attempt to adjust the VCC to
-            // put the CPU and CRTC back into alignment. Due to the line-based emulation,
-            // if things are not firing perfectly on games that have very tight timings,
-            // we can end up with a mess. This is a last ditch effort to get the system
-            // running by skewing the CRTC VCC counter and the CPU line-based emulation.
-            // Galactic Tomb 128K and Turrican 128K are both helped by this...
+            // If we came up significantly short or long we make an attempt to adjust the
+            // VCC to put the CPU and CRTC back into alignment. Due to the line-based
+            // emulation, if things are not firing perfectly on games that have very tight
+            // timings, we can end up with a mess. This is a last ditch effort to get the
+            // system running by skewing the CRTC VCC counter and the CPU line-based
+            // emulation. Galactic Tomb 128K and Turrican 128K are both helped by this...
             // ---------------------------------------------------------------------------
-            if (scanline_count < (250 * 16))
+            if (myConfig.crtcDriver == CRTC_DRV_FORGIVING)
             {
-                VCC = 0; // Shock the monkey!
-                R52 = 0; // Reset R52 timer
-                VLC = 0; // And start a new line count
-                flip_pending = 0; // For the Advanced Driver
+                if ((scanline_count < (250 * 16)) || (scanline_count >= (350 * 16)))
+                {
+                    VCC = 0;            // Shock the monkey!
+                    R52 = 0;            // Reset R52 timer
+                    VLC = 0;            // And start a new line count
+                    flip_pending = 0;   // For the Advanced Driver
+                    CPU.TStates = 0;    // And start CPU counting over
+                }
             }
             
             scanline_count = 0; // Will be incremented to 1 directly below
