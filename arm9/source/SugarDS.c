@@ -299,12 +299,10 @@ ITCM_CODE mm_word OurSoundMixer(mm_word len, mm_addr dest, mm_stream_formats for
             for (int i=0; i<len; i++)
             {
                 if (mixer_read == mixer_write) {processDirectAudio();}
-                else
-                {
-                    last_sample = mixer[mixer_read];
-                    *p++ = last_sample;
-                    mixer_read = (mixer_read + 1) & WAVE_DIRECT_BUF_SIZE;
-                }
+
+                last_sample = mixer[mixer_read];
+                *p++ = last_sample;
+                mixer_read = (mixer_read + 1) & WAVE_DIRECT_BUF_SIZE;
             }
             if (breather) {breather -= len; if (breather < 0) breather = 0;}
         }
@@ -420,6 +418,9 @@ void sound_chip_reset()
   floppy_action = 0;                 // Floppy read or write flag
 
   memset(mixbufAY, 0x00, sizeof(mixbufAY));
+  
+  mixer_read = mixer_write = 0;
+  memset(mixer, 0x00, sizeof(mixer));
 }
 
 // -----------------------------------------------------------------------
@@ -1937,6 +1938,8 @@ ITCM_CODE void irqVBlank(void)
     {
         xdxBG = ((320 / mode1_scale) << 8) | (320 % mode1_scale);
     }
+    
+    xdxBG = 0x100;
 
     REG_BG2X = cxBG;
     REG_BG2Y = cyBG;

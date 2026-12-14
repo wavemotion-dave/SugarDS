@@ -905,7 +905,7 @@ void SetDefaultGameConfig(void)
     myConfig.scaleY      = 200;                         // Scale the 200 pixels of display to the DS 200 (yes, there is only 192 so this will cut... use PAN UP/DN)
 
     myConfig.autoSize    = 1;                           // Default to Auto-Size the screen
-    myConfig.waveDirect  = isDSiMode() ? 1:0;           // Default is normal sound driver for DS-Lite and Wave Direct for DSi/XL/LL
+    myConfig.waveDirect  = 0;                           // Default is normal sound driver - can be switched to WaveDirect for the few game that want it
     myConfig.screenTop   = 0;                           // Normal screen top position
     myConfig.panAndScan  = 0;                           // Default to compressed 320/640 to fit on LCD
     myConfig.diskWrite   = 1;                           // Default is to allow write back to SD
@@ -965,13 +965,7 @@ void ApplyGameTweaks(char *filename)
     strcpy(szName, filename);
     for (int j=0; j<strlen(szName); j++) szName[j] = toupper(szName[j]);
 
-    if (strstr(szName, "ORION")         != 0)   myConfig.panAndScan = 1;                     // Orion wants Pan/Scan    
-
-    if (strstr(szName, "DIZZY3")        != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
-    if (strstr(szName, "DIZZY 3")       != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
-    if (strstr(szName, "DIZZY-III")     != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
-    if (strstr(szName, "DIZZY III")     != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
-    if (strstr(szName, "FANTASY WORLD") != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
+    if (strstr(szName, "ORION")         != 0)   myConfig.panAndScan = 1;   // Orion wants Pan/Scan    
 
     if (strstr(szName, "ROBOCOP")       != 0)   myConfig.waveDirect  = 1;  // Robocop uses digitized voice
     if (strstr(szName, "CHASEH")        != 0)   myConfig.waveDirect  = 1;  // Chase HQ uses digitized voice
@@ -980,6 +974,7 @@ void ApplyGameTweaks(char *filename)
     if (strstr(szName, "BATMAN FOR")    != 0)   myConfig.waveDirect  = 1;  // Batman Forever uses digitized sounds
     if (strstr(szName, "BATMANFOR")     != 0)   myConfig.waveDirect  = 1;  // Batman Forever uses digitized sounds
     if (strstr(szName, "MAHJONG")       != 0)   myConfig.waveDirect  = 1;  // Imperial Mahjong uses digitized sounds
+    if (strstr(szName, "STARFIGHTER")   != 0)   myConfig.waveDirect  = 1;  // 3D Starfighter uses digitized sounds
     
     hack_interrupt_short_timing = 0;
     if (strstr(szName, "OF DOH")        != 0)   {myConfig.crtcDriver  = CRTC_DRV_FORGIVING; hack_interrupt_short_timing  = 1;}  // Arkanoid II - Revenge of Doh hack
@@ -990,6 +985,12 @@ void ApplyGameTweaks(char *filename)
 
     if (strstr(szName, "BATMAN FOR")    != 0)   myConfig.crtcDriver = CRTC_DRV_FORGIVING;    // Batman Forever Demo doesn't handle the normal CRTC driver well
     if (strstr(szName, "BATMANFOR")     != 0)   myConfig.crtcDriver = CRTC_DRV_FORGIVING;    // Batman Forever Demo doesn't handle the normal CRTC driver well
+
+    if (strstr(szName, "DIZZY3")        != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
+    if (strstr(szName, "DIZZY 3")       != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
+    if (strstr(szName, "DIZZY-III")     != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
+    if (strstr(szName, "DIZZY III")     != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
+    if (strstr(szName, "FANTASY WORLD") != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
 }
 
 // -------------------------------------------------------------------------

@@ -34,7 +34,7 @@
 #endif
 
 #ifndef AY_BOOST
-#define AY_BOOST 1		// 0 = 1.0x, 1 = 1.5x (+3.5dB), 2 = 2.0x (+6dB)
+#define AY_BOOST 2		// 0 = 1.0x, 1 = 1.5x (+3.5dB), 2 = 2.0x (+6dB)
 #endif
 
 #define AYNOISEADD 0x08000000
