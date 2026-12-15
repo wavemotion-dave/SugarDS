@@ -53,23 +53,22 @@ u32  pre_inked_mode2a[256]  = {0};  // Not used often enough to soak up fast mem
 u32  pre_inked_mode2b[256]  = {0};  // Not used often enough to soak up fast memory
 u32  pre_inked_mode2c[256]  = {0};  // Not used often enough to soak up fast memory
 
-u8  RAM_512k_bank = 0;      // Can be set to 1 on DSi for an additional 512K addressing
-u8 *DSi_ExpandedRAM = 0;    // The DSi will malloc 1024K for extra emulated CPC memory
+u8  RAM_512k_bank   __attribute__((section(".dtcm"))) = 0;    // Can be set to 1 on DSi for an additional 512K addressing
+u8 *DSi_ExpandedRAM __attribute__((section(".dtcm"))) = 0;    // The DSi will malloc 1024K for extra emulated CPC memory
 
-u8 CRTC_MASKS[0x20] = {0xFF, 0xFF, 0xFF, 0xFF,
-                       0x7F, 0x1F, 0x7F, 0x7F,
-                       0xF3, 0x1F, 0x7F, 0x1F,
-                       0x3F, 0xFF, 0x3F, 0xFF,
-                       0x3F, 0xFF, 0x00, 0x00,
-                       0x00, 0x00, 0x00, 0x00,
-                       0x00, 0x00, 0x00, 0x00,
-                       0x00, 0x00, 0x00, 0x00};
+u8 CRTC_MASKS[0x20] __attribute__((section(".dtcm"))) = {0xFF, 0xFF, 0xFF, 0xFF,
+                                                         0x7F, 0x1F, 0x7F, 0x7F,
+                                                         0xF3, 0x1F, 0x7F, 0x1F,
+                                                         0x3F, 0xFF, 0x3F, 0xFF,
+                                                         0x3F, 0xFF, 0x00, 0x00,
+                                                         0x00, 0x00, 0x00, 0x00,
+                                                         0x00, 0x00, 0x00, 0x00,
+                                                         0x00, 0x00, 0x00, 0x00};
 
 s16 CPU_ADJUST[] __attribute__((section(".dtcm"))) = {0, 1, 2, 0, -2, -1, 0}; // Extra 0 here for old configs...
 
 u8 sna_last_motor = 0;
 u8 sna_last_track = 0;
-
 
 // ----------------------------------------------------
 // Dandanator Mini support - mostly for Sword of IANNA
@@ -509,42 +508,20 @@ ITCM_CODE unsigned char cpu_readport_ams(register unsigned short Port)
     // -------------------------------------
     if ((Port & 0x4200) == 0x0200) // CRTC Read
     {
-        if (0==1) // CRTC 0 - Not Ready Yet....
+        // ---------------------------------------------------------------
+        // CRTC 3 - both Status and Register reads return the Registers
+        // CRTC 3 uses an odd mapping of Index to Registers on read-back
+        // ---------------------------------------------------------------
+        switch (CRT_Idx & 0x07)
         {
-            if ((Port & 0x0100) == 0) // Status
-            {
-                return 0xFF;    // No status register on CRTC 0
-            }
-            else // Register
-            {
-                u8 reg_val = 0x00;
-
-                // Registers 12-17 can be read-back on CRTC 0
-                if (CRT_Idx == 12) reg_val = CRTC[CRT_Idx] & 0x3F;
-                if (CRT_Idx == 13) reg_val = CRTC[CRT_Idx] & 0xFF;
-                if (CRT_Idx == 14) reg_val = CRTC[CRT_Idx] & 0x3F;
-                if (CRT_Idx == 15) reg_val = CRTC[CRT_Idx] & 0xFF;
-                if (CRT_Idx == 16) reg_val = CRTC[CRT_Idx] & 0x3F;
-                if (CRT_Idx == 17) reg_val = CRTC[CRT_Idx] & 0xFF;
-
-                // For CRTC 0 all other registers return 0x00
-                return reg_val;
-            }
-        }
-        else // CRTC 3 - both Status and Register reads return the Registers
-        {
-            // CRTC 3 uses an odd mapping of Index to Registers on read-back
-            switch (CRT_Idx & 0x07)
-            {
-                case 0x00:  return CRTC[16];
-                case 0x01:  return CRTC[17];
-                case 0x02:  return CRTC[10];
-                case 0x03:  return CRTC[11];
-                case 0x04:  return CRTC[12];
-                case 0x05:  return CRTC[13];
-                case 0x06:  return CRTC[14];
-                case 0x07:  return CRTC[15];
-            }
+            case 0x00:  return CRTC[16];
+            case 0x01:  return CRTC[17];
+            case 0x02:  return CRTC[10];
+            case 0x03:  return CRTC[11];
+            case 0x04:  return CRTC[12];
+            case 0x05:  return CRTC[13];
+            case 0x06:  return CRTC[14];
+            case 0x07:  return CRTC[15];
         }
     }
 

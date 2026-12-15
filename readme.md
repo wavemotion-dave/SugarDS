@@ -161,6 +161,10 @@ The shoulder buttons are special:
 Shoulder button L + D-Pad for offset
 Shoulder button R + D-Pad for scale (turn off auto-scale)
 
+In addition, pressing the Left+Right Shoulder Buttons and holding X for a half second will swap the LCD screens top/bottom. Remember, the DS is only touch-sensitive on the bottom screen so touching the top won't do anything.
+
+Also, pressing Left+Right Shoulder Buttons and holding Y for a half second will toggle the 320/640 pan-and-scan mode. Useful if you want to render some hard to read text before returning to gameplay.
+
 Pan/Scan and Offset Handling :
 -----------------------
 Sadly, the DS screen at 256x192 pixels is no match for the Amstrad CPC which utilizes one of three modes:
@@ -259,7 +263,7 @@ else place in the same directory as the emulator itself. Most users will never u
 
 Known Issues :
 -----------------------
-* Imperial Mahjongg runs but is doing something that causes the emulation to misbehave. Games played after loading this game also start to act weirdly. Avoid it :)
+* Imperial Mahjongg runs but is hitting this emulator hard and causing problems. Games played after loading this game also start to act weirdly. Avoid it for now.
 * Sugar City has graphical glitches top/sides. You can position and stretch the screen to largely push these off the LCD so they aren't as distracting. Cause is likely inaccurate CRTC emulation.
 * SymbOS will run but you should prefer to use the 512K .CPR which contains the full Operating System and doesn't have quirky load issues due to FDC emulation inaccuracies.
 
@@ -273,6 +277,7 @@ Version 1.7 - 15-Dec-2026 by wavemotion-dave
 * Fix for multi-secor read/write on the FDC driver. Fixes Crime of the Abbey, R-Type 128K, Chips Challenge and a few other games so they load correctly.
 * Megablasters hack removed - latest FDC driver will load any version without problems.
 * KEY_X is now defaulted to pan down.
+* Other smaller fixes and improvements as time permitted.
 
 Version 1.6 - 22-Oct-2026 by wavemotion-dave
 * Hotfix for DS-Lite/Phat save of configuration and save states. Compression algorithm could run out of memory!

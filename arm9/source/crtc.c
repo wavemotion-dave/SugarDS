@@ -180,7 +180,7 @@ ITCM_CODE void crtc_r52_int(void)
 // The CRTC raised VSYNC. The PPI bit and the Gate Array interrupt always happen, but
 // the 'monitor' only flies back if a sensible time has passed since the last one.
 // ------------------------------------------------------------------------------------
-static __attribute__((noinline)) void crtc_start_vsync(void)
+ITCM_CODE static __attribute__((noinline)) void crtc_start_vsync(void)
 {
     portB |= 0x01;        // Set VSYNC
     vsync_plus_two = 2;   // Interrupt in 2 raster lines
@@ -498,7 +498,7 @@ ITCM_CODE u8 crtc_render_screen_line(void)
             // ------------------------------------------------------------------------------------------------
             u8 *pixelPtr2K;
             u32 offset;
-            
+
             if (myConfig.crtcDriver == CRTC_DRV_NORMAL)
             {
                 pixelPtr2K = (cpc_ScreenPage + ((VLC&7) * 2048));
@@ -531,22 +531,21 @@ ITCM_CODE u8 crtc_render_screen_line(void)
                 {
                     for (int x=0; x<CRTC[1]; x++)
                     {
-                        *vidBufDS++ = pre_inked_mode0[pixelPtr2K[offset++]];    // Fast draw pixel with pre-rendered lookup
-                        *vidBufDS++ = pre_inked_mode0[pixelPtr2K[offset++]];    // Fast draw pixel with pre-rendered lookup
-                        // -------------------------------------------------------------
-                        // For the rare 32K video buffer - used by a few amazing games
-                        // -------------------------------------------------------------
-                        if ((offset&0xFFF) >= 0x800) offset += 0x4000; // We address into the next bank of memory
-                        offset &= 0x47FF;  // Wrap is always at the 2K boundary
+                        uint16_t pixel16 = *((uint16_t*)(&pixelPtr2K[offset])); // Grab 16-bits at a time for improved render speed
+                        *vidBufDS++ = pre_inked_mode0[pixel16 & 0xFF];          // Fast draw pixel with pre-rendered lookup
+                        *vidBufDS++ = pre_inked_mode0[pixel16 >> 8];            // Fast draw pixel with pre-rendered lookup
+                        offset = (offset + 2) & 0x47FF;                         // Wrap is always at the 2K boundary
+                        if ((offset & 0x0FFF) == 0) offset ^= 0x4000;           // We wrap into the other bank of memory with 32K mode
                     }
                 }
                 else
                 {
                     for (int x=0; x<CRTC[1]; x++)
                     {
-                        *vidBufDS++ = pre_inked_mode0[pixelPtr2K[offset++]];    // Fast draw pixel with pre-rendered lookup
-                        *vidBufDS++ = pre_inked_mode0[pixelPtr2K[offset++]];    // Fast draw pixel with pre-rendered lookup
-                        offset &= 0x47FF;  // Wrap is always at the 2K boundary
+                        uint16_t pixel16 = *((uint16_t*)(&pixelPtr2K[offset])); // Grab 16-bits at a time for improved render speed
+                        *vidBufDS++ = pre_inked_mode0[pixel16 & 0xFF];          // Fast draw pixel with pre-rendered lookup
+                        *vidBufDS++ = pre_inked_mode0[pixel16 >> 8];            // Fast draw pixel with pre-rendered lookup
+                        offset = (offset + 2) & 0x47FF;                         // Wrap is always at the 2K boundary
                     }
                 }
 
@@ -581,22 +580,21 @@ ITCM_CODE u8 crtc_render_screen_line(void)
                 {
                     for (int x=0; x<(CRTC[1]); x++)
                     {
-                        *vidBufDS++ = pre_inked_mode1[pixelPtr2K[offset++]];  // Fast draw pixel with pre-rendered lookup
-                        *vidBufDS++ = pre_inked_mode1[pixelPtr2K[offset++]];  // Fast draw pixel with pre-rendered lookup
-                        // -------------------------------------------------------------
-                        // For the rare 32K video buffer - used by a few amazing games
-                        // -------------------------------------------------------------
-                        if ((offset&0xFFF) >= 0x800) offset += 0x4000; // We address into the next bank of memory
-                        offset &= 0x47FF;  // Wrap is always at the 2K boundary
+                        uint16_t pixel16 = *((uint16_t*)(&pixelPtr2K[offset])); // Grab 16-bits at a time for improved render speed
+                        *vidBufDS++ = pre_inked_mode1[pixel16 & 0xFF];          // Fast draw pixel with pre-rendered lookup
+                        *vidBufDS++ = pre_inked_mode1[pixel16 >> 8];            // Fast draw pixel with pre-rendered lookup
+                        offset = (offset + 2) & 0x47FF;                         // Wrap is always at the 2K boundary
+                        if ((offset & 0x0FFF) == 0) offset ^= 0x4000;           // We wrap into the other bank of memory with 32K mode
                     }
                 }
                 else
                 {
                     for (int x=0; x<(CRTC[1]); x++)
                     {
-                        *vidBufDS++ = pre_inked_mode1[pixelPtr2K[offset++]];  // Fast draw pixel with pre-rendered lookup
-                        *vidBufDS++ = pre_inked_mode1[pixelPtr2K[offset++]];  // Fast draw pixel with pre-rendered lookup
-                        offset &= 0x47FF;  // Wrap is always at the 2K boundary
+                        uint16_t pixel16 = *((uint16_t*)(&pixelPtr2K[offset])); // Grab 16-bits at a time for improved render speed
+                        *vidBufDS++ = pre_inked_mode1[pixel16 & 0xFF];          // Fast draw pixel with pre-rendered lookup
+                        *vidBufDS++ = pre_inked_mode1[pixel16 >> 8];            // Fast draw pixel with pre-rendered lookup
+                        offset = (offset + 2) & 0x47FF;                         // Wrap is always at the 2K boundary
                     }
                 }
 
@@ -613,19 +611,26 @@ ITCM_CODE u8 crtc_render_screen_line(void)
                 if (myConfig.panAndScan == 0) // Show compressed?
                 {
                     u8 limit = (CRTC[1] <= 48) ? CRTC[1] : 48;
-                    for (int x=0; x<limit; x++)    // Best we can do is render 512 pixels
+                    if (b32K_Mode_local)
                     {
-                        *vidBufDS++ = pre_inked_mode2c[pixelPtr2K[offset++]];  // Fast draw pixel with pre-rendered lookup
-                        *vidBufDS++ = pre_inked_mode2c[pixelPtr2K[offset++]];  // Fast draw pixel with pre-rendered lookup
-
-                        // -------------------------------------------------------------
-                        // For the rare 32K video buffer - used by a few amazing games
-                        // -------------------------------------------------------------
-                        if (b32K_Mode_local)
+                        for (int x=0; x<limit; x++)    // Best we can do is render 512 pixels
                         {
-                            if ((offset&0xFFF) >= 0x800) offset += 0x4000; // We address into the next bank of memory
+                            uint16_t pixel16 = *((uint16_t*)(&pixelPtr2K[offset])); // Grab 16-bits at a time for improved render speed
+                            *vidBufDS++ = pre_inked_mode2c[pixel16 & 0xFF];         // Fast draw pixel with pre-rendered lookup
+                            *vidBufDS++ = pre_inked_mode2c[pixel16 >> 8];           // Fast draw pixel with pre-rendered lookup
+                            offset = (offset + 2) & 0x47FF;                         // Wrap is always at the 2K boundary
+                            if ((offset & 0x0FFF) == 0) offset ^= 0x4000;           // We wrap into the other bank of memory with 32K mode
                         }
-                        offset &= 0x47FF;  // Wrap is always at the 2K boundary
+                    }
+                    else
+                    {
+                        for (int x=0; x<limit; x++)    // Best we can do is render 512 pixels
+                        {
+                            uint16_t pixel16 = *((uint16_t*)(&pixelPtr2K[offset])); // Grab 16-bits at a time for improved render speed
+                            *vidBufDS++ = pre_inked_mode2c[pixel16 & 0xFF];         // Fast draw pixel with pre-rendered lookup
+                            *vidBufDS++ = pre_inked_mode2c[pixel16 >> 8];           // Fast draw pixel with pre-rendered lookup
+                            offset = (offset + 2) & 0x47FF;                         // Wrap is always at the 2K boundary
+                        }
                     }
 
                     // Render the border out to the full 512 pixels for the DS (that's all we have)
@@ -740,7 +745,7 @@ ITCM_CODE void crtc_write_register(u8 reg, u8 value)
         }
         return;
     }
-    
+
     // The row end is taken mid-scanline here, earlier than the real chip takes it. So an R4
     // raised before the next line is drawn still counts: cancel the adjust just started.
     if ((reg == 4) && adjust_just_started && VTAC && (value >= VCC) && (myConfig.crtcDriver == CRTC_DRV_NORMAL))
@@ -748,9 +753,9 @@ ITCM_CODE void crtc_write_register(u8 reg, u8 value)
         VTAC = 0;
     }
     else if ((reg == 9) && (value < VLC)) // On CRTC 0/3 if we write R[9] lower than VLC, then VLC resets to zero
-    {        
+    {
         VLC = 0;
     }
-    
+
     CRTC[reg] = value;
 }

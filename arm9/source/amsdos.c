@@ -548,34 +548,14 @@ BOOL AMSDOS_DoesFileQualifyForAutorun(const AMSDOS_FORMAT *pFormat, const amsdos
             /* BASIC */
             case (0<<1):
             {
-                /* check for empty BASIC programs?? */
-                /* or is this going too far? */
+                // We accept any BASIC file
             }
             break;
 
             /* BINARY */
             case (1<<1):
             {
-                /* check that the execution address is within the limits
-                of the file */
-                unsigned long nExecutionAddress;
-                unsigned long nLoadAddress;
-
-                /* get execution address */
-                nExecutionAddress = ((pHeader->ExecutionAddressLow&0x0ff) | ((pHeader->ExecutionAddressHigh&0x0ff)<<8));
-
-                /* get load address */
-                nLoadAddress = ((pHeader->LocationLow&0x0ff) | ((pHeader->LocationHigh & 0x0ff)<<8));
-
-                if (nExecutionAddress<nLoadAddress)
-                {
-                    return FALSE;
-                }
-
-                if ((nExecutionAddress-nLoadAddress)>nLength)
-                {
-                    return FALSE;
-                }
+                // We accept any BINARY file
             }
             break;
 
@@ -654,7 +634,7 @@ int AMSDOS_GetFilenamePriority(const char *pFilename)
 
     /* compare against common names and assign a priority */
     if (strncmp(pFilename,"DISC",nFilenameLength)==0)
-        return 6;
+        return 8; // DISC is so common that it even takes priority over having the filename as part of the .bin name
     if (strncmp(pFilename,"DISK",nFilenameLength)==0)
         return 6;
     if (strncmp(pFilename,"MENU",nFilenameLength)==0)
@@ -716,7 +696,7 @@ int AMSDOS_ProcessFiles(const AMSDOS_FORMAT *pFormat,unsigned char *pBuffer, cha
         /* check directory entry is ok */
         if (AMSDOS_DoesDirectoryEntryQualifyForAutorun(entry))
         {
-            if (AMSDOS_DoesFileQualifyForAutorun(pFormat, entry,pBuffer))
+            if (AMSDOS_DoesFileQualifyForAutorun(pFormat, entry, pBuffer))
             {
                 ValidEntries[nValidEntries].nEntry = i;
                 nValidEntries++;

@@ -1336,6 +1336,10 @@ void SugarDS_main(void)
                             else
                             {
                                 BufferKey('C');
+                                BufferKey('L');
+                                BufferKey('S');
+                                BufferKey(KBD_KEY_RET);
+                                BufferKey('C');
                                 BufferKey('A');
                                 BufferKey('T');
                                 BufferKey(KBD_KEY_RET);

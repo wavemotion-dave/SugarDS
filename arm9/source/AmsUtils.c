@@ -967,7 +967,7 @@ void ApplyGameTweaks(char *filename)
 
     if (strstr(szName, "ORION")         != 0)   myConfig.panAndScan = 1;   // Orion wants Pan/Scan    
     
-    if (strstr(szName, "MEGABLAST")     != 0)   myConfig.offsetX    = 2;   // Some graphical issues on the side...
+    if (strstr(szName, "MEGABLAST")     != 0)   myConfig.offsetX    = 4;   // Hide Some graphical issues on the left side...
 
     if (strstr(szName, "ROBOCOP")       != 0)   myConfig.waveDirect  = 1;  // Robocop uses digitized voice
     if (strstr(szName, "CHASEH")        != 0)   myConfig.waveDirect  = 1;  // Chase HQ uses digitized voice
@@ -987,6 +987,9 @@ void ApplyGameTweaks(char *filename)
 
     if (strstr(szName, "BATMAN FOR")    != 0)   myConfig.crtcDriver = CRTC_DRV_FORGIVING;    // Batman Forever Demo doesn't handle the normal CRTC driver well
     if (strstr(szName, "BATMANFOR")     != 0)   myConfig.crtcDriver = CRTC_DRV_FORGIVING;    // Batman Forever Demo doesn't handle the normal CRTC driver well
+
+    if (strstr(szName, "HYPER DRIVE")   != 0)   myConfig.crtcDriver = CRTC_DRV_FORGIVING;    // Hyper Drive doesn't handle the normal CRTC driver well
+    if (strstr(szName, "HYPERDRIVE")    != 0)   myConfig.crtcDriver = CRTC_DRV_FORGIVING;    // Hyper Drive doesn't handle the normal CRTC driver well
 
     if (strstr(szName, "DIZZY3")        != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
     if (strstr(szName, "DIZZY 3")       != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
