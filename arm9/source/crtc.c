@@ -563,7 +563,7 @@ ITCM_CODE u8 crtc_render_screen_line(void)
                 {
                     if (mode1_offset)
                     {
-                        offset = (offset+mode1_offset) & 0x47FF;
+                        offset = (offset + mode1_offset);
                         // -------------------------------------------------------------
                         // For the rare 32K video buffer - used by a few amazing games
                         // -------------------------------------------------------------
@@ -599,7 +599,8 @@ ITCM_CODE u8 crtc_render_screen_line(void)
                 }
 
                 // Draw border out to at least 320 pixels + 64 for overscan
-                for (u16 i=CRTC[1]; i<48;i++)
+                u16 last_char = (CRTC[3] & 1) ? 47:48;
+                for (u16 i=CRTC[1]; i<last_char;i++)
                 {
                     *vidBufDS++ = border_color_local;
                     *vidBufDS++ = border_color_local;
@@ -634,7 +635,8 @@ ITCM_CODE u8 crtc_render_screen_line(void)
                     }
 
                     // Render the border out to the full 512 pixels for the DS (that's all we have)
-                    for (int x=limit; x<48; x++)
+                    u16 last_char = (CRTC[3] & 1) ? 47:48;
+                    for (int x=limit; x<last_char; x++)
                     {
                         *vidBufDS++ = border_color_local;
                         *vidBufDS++ = border_color_local;
@@ -644,7 +646,7 @@ ITCM_CODE u8 crtc_render_screen_line(void)
                 {
                     if (mode2_offset)
                     {
-                        offset = (offset+mode2_offset) & 0x47FF;
+                        offset = (offset + mode2_offset);
                         // -------------------------------------------------------------
                         // For the rare 32K video buffer - used by a few amazing games
                         // -------------------------------------------------------------
@@ -692,7 +694,8 @@ ITCM_CODE u8 crtc_render_screen_line(void)
         }
         else // Display not enabled - render border
         {
-            for (int x=0; x<(isDSiMode() ? 64:50); x++) // Draw out to the 512 pixel mark on DSi... DS-Lite to 400.
+            u16 last_char = (isDSiMode() ? ((CRTC[3] & 1) ? 63:64):50);
+            for (int x=0; x < last_char; x++) // Draw out to the 512 pixel mark on DSi... DS-Lite to 400.
             {
                 *vidBufDS++ = border_color_local;
                 *vidBufDS++ = border_color_local;

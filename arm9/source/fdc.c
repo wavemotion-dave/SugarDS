@@ -60,8 +60,7 @@ typedef int ( * pfctFDC )( int );
 
 FDC_t fdc;
 
-u8 DISK_IMAGE_BUFFER[896*1024]; // Big enough for any 3" or 3.5" disk format
-
+u8 DISK_IMAGE_BUFFER[912*1024]; // Big enough for any 3" or 3.5" disk format (and enough to put the 512K cart buffer at the back end)
 
 int SeekSector( int *pos )
 {

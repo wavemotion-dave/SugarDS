@@ -270,7 +270,7 @@ Try these in the order listed:
 
 Known Issues :
 -----------------------
-* Imperial Mahjongg runs but is hitting this emulator hard and causing problems. Games played after loading this game also start to act weirdly. Avoid it for now.
+* Imperial Mahjongg runs but is hitting this emulator hard and causing glitching problems.
 * Sugar City has graphical glitches top/sides. You can position and stretch the screen to largely push these off the LCD so they aren't as distracting. Cause is likely inaccurate CRTC emulation.
 * SymbOS will run but you should prefer to use the 512K .CPR which contains the full Operating System and doesn't have quirky load issues due to FDC emulation inaccuracies.
 
@@ -285,6 +285,9 @@ Version 1.7 - 15-Dec-2026 by wavemotion-dave
 * Megablasters hack removed - latest FDC driver will load any version without problems.
 * KEY_X is now defaulted to pan down.
 * Other smaller fixes and improvements as time permitted.
+* Version 1.7a hotfix: Fix for Imperial Mahjong so it doesn't cause future games to not boot.
+* Version 1.7a hotfix: Cart buffer properly sized so we don't overflow memory.
+* Version 1.7a hotfix: 32K render with Pan/Scan now correct.
 
 Version 1.6 - 22-Oct-2026 by wavemotion-dave
 * Hotfix for DS-Lite/Phat save of configuration and save states. Compression algorithm could run out of memory!
