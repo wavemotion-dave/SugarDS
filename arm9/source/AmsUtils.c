@@ -990,6 +990,8 @@ void ApplyGameTweaks(char *filename)
 
     if (strstr(szName, "HYPER DRIVE")   != 0)   myConfig.crtcDriver = CRTC_DRV_FORGIVING;    // Hyper Drive doesn't handle the normal CRTC driver well
     if (strstr(szName, "HYPERDRIVE")    != 0)   myConfig.crtcDriver = CRTC_DRV_FORGIVING;    // Hyper Drive doesn't handle the normal CRTC driver well
+    
+    if (strstr(szName, "YESOD")         != 0)   myConfig.crtcDriver = CRTC_DRV_FORGIVING;    // Yesod Doesn't handle the normal CRTC driver well
 
     if (strstr(szName, "DIZZY3")        != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
     if (strstr(szName, "DIZZY 3")       != 0)   myConfig.crtcDriver  = CRTC_DRV_FORGIVING;  // Dizzy 3 - R52 Interrupt Forgiving to remove slowdown
