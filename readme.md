@@ -261,6 +261,13 @@ operating system.  SugarDS supports a single additional ROM extension that is pl
 an extension like Utopia or the Diagnostics ROM available. Name your 16K file as Sugar06.rom and place in /roms/bios or
 else place in the same directory as the emulator itself. Most users will never use this - but it's there!
 
+What to Try if a Game Won't Run :
+-----------------------
+Try these in the order listed:
+* Change the CRTC Driver from 'NORMAL' to 'FORGIVING' and reload the game.
+* Change AUTOLOAD to 'NO' and do a CAT to see the files on the disk. It might be auto-picking the wrong file.
+* Change Sound Driver to 'WAVE DIRECT' if you hear squeals or other noises during the game that might be digital playback.
+
 Known Issues :
 -----------------------
 * Imperial Mahjongg runs but is hitting this emulator hard and causing problems. Games played after loading this game also start to act weirdly. Avoid it for now.
